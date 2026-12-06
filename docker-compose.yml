@@ -460,7 +460,7 @@ services:
   # Alloy is as sensitive as the .env file. Runs as root with no capability by default; set
   # DOCKER_SOCKET_PROXY_USER=65534:<gid of the docker group> to run it as nobody.
   docker-socket-proxy:
-    image: wollomatic/socket-proxy:1.13.2
+    image: wollomatic/socket-proxy:1.14.0
     <<: *hardening
     restart: unless-stopped
     user: "${DOCKER_SOCKET_PROXY_USER:-0:0}"

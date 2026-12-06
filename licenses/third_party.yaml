@@ -87,7 +87,7 @@ images:
     note: "Official non-root variant (runs as nobody). No LITELLM_LICENSE variable: the features of the enterprise/ directory (commercial license) stay inactive. The factory_callbacks.py callback is MIT code from this repository, mounted read-only. LITELLM_IMAGE may select the root image litellm/litellm of the same release."
   - service: docker-socket-proxy
     image: wollomatic/socket-proxy
-    tag: 1.13.2
+    tag: 1.14.0
     spdx: MIT
     license: "MIT (image label: MIT AND Apache-2.0)"
     usage: separate-service
@@ -217,7 +217,7 @@ images:
     source: https://github.com/nodejs/docker-node
   - service: "dashboard (nginx base image)"
     image: nginx/nginx-unprivileged
-    tag: 1.31.8-alpine-slim
+    tag: 1.31.9-alpine-slim
     spdx: BSD-2-Clause
     license: "BSD-2-Clause (nginx); Alpine packages of the image under their own licenses (aggregate)"
     usage: build-time
