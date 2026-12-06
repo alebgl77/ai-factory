@@ -361,7 +361,7 @@ tools:
     where: "pip-compile --generate-hashes: compiles every requirements*.in into its hash-pinned requirements*.txt lock (maintainers and Dependabot; never installed in an image)"
     source: https://github.com/jazzband/pip-tools
   - name: scorecard-action
-    version: 2.5.0
+    version: 2.6.0
     spdx: Apache-2.0
     license: Apache-2.0
     usage: build-time
@@ -385,13 +385,13 @@ tools:
     where: "scripts/scan_secrets.sh, scripts/inventory_github.py"
     source: https://github.com/gitleaks/gitleaks
   - name: playwright
-    version: 1.64.1
+    version: 1.65.1
     spdx: Apache-2.0
     license: Apache-2.0
     usage: build-time
-    where: "e2e tests (CI-only, locked with integrity hashes in .github/tools/e2e, never shipped)"
+    where: "e2e tests (CI-only, locked with integrity hashes in tests/e2e, never shipped)"
     source: https://github.com/microsoft/playwright
-    check: {file: .github/tools/e2e/package.json, pattern: "\"playwright\": \"([0-9.]+)\""}
+    check: {file: tests/e2e/package.json, pattern: "\"playwright\": \"([0-9.]+)\""}
 
 # Licenses checked by hand when the metadata of a Python package is missing or ambiguous.
 python_overrides: {}

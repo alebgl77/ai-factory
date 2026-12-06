@@ -60,8 +60,19 @@ jobs:
         # is listed with an exact version. Each lock is compiled by pip-compile --generate-hashes
         # and installed with --require-hashes (Dockerfiles and CI).
         run: |
-          locks=(api/requirements*.txt scripts/requirements*.txt sim/*/requirements.txt
-                 compose/litellm/tests/requirements.txt .github/tools/fuzzing/requirements.txt)
+          # Validate and audit exactly the same tracked locks, including new CI tools.
+          git ls-files -z -- 'requirements*.txt' '*/requirements*.txt' > "$RUNNER_TEMP/locks.list"
+          mapfile -d '' -t locks < "$RUNNER_TEMP/locks.list"
+          if (( ${#locks[@]} == 0 )); then
+            echo "::error::No requirements locks found"
+            exit 1
+          fi
+          for f in "${locks[@]}"; do
+            if [[ ! "$f" =~ ^[a-zA-Z0-9._/][a-zA-Z0-9._/-]*$ || ! -f "$f" || -L "$f" ]]; then
+              echo "::error::Unexpected requirements lock path or file type"
+              exit 1
+            fi
+          done
           unpinned=$(grep -HnvE '^[[:space:]]*(#|-r[[:space:]]|--hash|$)' "${locks[@]}" \
             | grep -vE '^[^:]+:[0-9]+:[A-Za-z0-9._-]+(\[[A-Za-z0-9,._-]+\])?==[^[:space:]]+' || true)
           if [ -n "$unpinned" ]; then
@@ -82,20 +93,23 @@ jobs:
             echo "## pip-audit"
             echo
           } >> "$GITHUB_STEP_SUMMARY"
-          for f in api/requirements.txt api/requirements-dev.txt api/requirements-mcp.txt scripts/requirements-assets.txt \
-                   sim/mock-llm/requirements.txt sim/traffic/requirements.txt \
-                   compose/litellm/tests/requirements.txt \
-                   .github/tools/pip-audit/requirements.txt .github/tools/zizmor/requirements.txt \
-                   .github/tools/fuzzing/requirements.txt; do
+          mapfile -d '' -t locks < "$RUNNER_TEMP/locks.list"
+          for f in "${locks[@]}"; do
+            # pip-audit can leave its output untouched on a clean run.
+            report=$(mktemp "$RUNNER_TEMP/audit.XXXXXXXX")
             echo "::group::$f"
             if "$RUNNER_TEMP/pip-audit/bin/pip-audit" --strict --no-deps --disable-pip \
-                 --progress-spinner off --desc on -r "$f" -f markdown -o "$RUNNER_TEMP/audit.md"; then
+                 --progress-spinner off --desc on -r "$f" -f markdown -o "$report"; then
               echo "- \`$f\`: no known vulnerability" >> "$GITHUB_STEP_SUMMARY"
             else
               status=1
-              { echo "### \`$f\`"; echo; cat "$RUNNER_TEMP/audit.md"; echo; } >> "$GITHUB_STEP_SUMMARY"
+              echo "::error file=$f::pip-audit failed. See this lock's audit log."
+              if [[ ! -s "$report" ]]; then
+                echo "Audit did not produce a report. Check the job log for errors." > "$report"
+              fi
+              { echo "### \`$f\`"; echo; cat "$report"; echo; } >> "$GITHUB_STEP_SUMMARY"
             fi
-            cat "$RUNNER_TEMP/audit.md" 2>/dev/null || true
+            cat "$report"
             echo "::endgroup::"
           done
           exit "$status"
@@ -123,7 +137,7 @@ jobs:
           output: trivy-repo.sarif
       - name: Upload to code scanning
         if: ${{ !cancelled() && env.CAN_UPLOAD_SARIF == 'true' && hashFiles('trivy-repo.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           sarif_file: trivy-repo.sarif
           category: trivy-repository
@@ -181,7 +195,7 @@ jobs:
           output: trivy-image.sarif
       - name: Upload to code scanning
         if: ${{ !cancelled() && steps.trivy-image-sarif.outcome == 'success' && env.CAN_UPLOAD_SARIF == 'true' }}
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           sarif_file: trivy-image.sarif
           category: trivy-image-${{ matrix.image }}

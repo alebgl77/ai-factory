@@ -283,19 +283,17 @@ jobs:
           node-version: "24"
       - name: Playwright and Three.js (test only, locked with integrity hashes, never shipped)
         run: |
-          npm ci --prefix .github/tools/e2e --ignore-scripts --no-audit --no-fund
-          # tests/e2e/run.mjs resolves its imports from the repository root
-          mv .github/tools/e2e/node_modules node_modules
-          node_modules/.bin/playwright install --with-deps chromium
+          npm ci --prefix tests/e2e --ignore-scripts --no-audit --no-fund
+          tests/e2e/node_modules/.bin/playwright install --with-deps chromium
       - name: file:// mode with the embedded demo snapshot
         env:
-          THREE_VENDOR_DIR: ${{ github.workspace }}/node_modules/three
+          THREE_VENDOR_DIR: ${{ github.workspace }}/tests/e2e/node_modules/three
         run: |
           node --test tests/e2e/factory-character.test.cjs tests/e2e/factory-encounters.test.cjs tests/e2e/factory-workbench-follow.test.cjs tests/e2e/factory-portrait-model.test.cjs
           node tests/e2e/run.mjs
       - name: UC-04 workshop in 2D and 3D
         env:
-          THREE_VENDOR_DIR: ${{ github.workspace }}/node_modules/three
+          THREE_VENDOR_DIR: ${{ github.workspace }}/tests/e2e/node_modules/three
         run: node tests/e2e/exercise.mjs
       - name: AI flow lab (engine and browser)
         run: |
@@ -318,7 +316,7 @@ jobs:
         with:
           python-version: "3.12"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.2.6
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
           version: v0.76.1
           cache: "false"
@@ -361,6 +359,10 @@ jobs:
         with:
           persist-credentials: false
       - run: cp .env.example .env
+      - name: PostgreSQL 17 to 18 restore rehearsal
+        env:
+          UPGRADE_PROJECT: factory-ci-postgres18-${{ github.run_id }}-${{ github.run_attempt }}
+        run: bash scripts/rehearse_postgres_upgrade.sh "$UPGRADE_PROJECT"
       - name: Disposable full stack, PostgreSQL persistence and applicable Langfuse rehearsal
         env:
           COMPOSE_PROJECT_NAME: factory-ci-${{ github.run_id }}-${{ github.run_attempt }}
@@ -369,10 +371,6 @@ jobs:
           args=(--down --verify-persistence)
           if [[ "$VERIFY_LANGFUSE_V4" == true ]]; then args+=(--verify-langfuse-v4); fi
           scripts/smoke_stack.sh "${args[@]}"
-      - name: PostgreSQL 17 to 18 restore rehearsal
-        env:
-          UPGRADE_PROJECT: factory-ci-postgres18-${{ github.run_id }}-${{ github.run_attempt }}
-        run: bash scripts/rehearse_postgres_upgrade.sh "$UPGRADE_PROJECT"
 
   sso-e2e:
     name: Single sign-on (end-to-end, sso profile)

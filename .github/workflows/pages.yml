@@ -8,7 +8,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ["dashboard/**", ".github/workflows/pages.yml", ".github/tools/e2e/package*.json"]
+    paths: ["dashboard/**", ".github/workflows/pages.yml", "tests/e2e/package*.json"]
   workflow_dispatch:
 
 permissions: {}
@@ -32,7 +32,7 @@ jobs:
         with:
           node-version: "24"
       - name: Install the locked Three.js dependency
-        run: npm ci --prefix .github/tools/e2e --ignore-scripts --no-audit --no-fund
+        run: npm ci --prefix tests/e2e --ignore-scripts --no-audit --no-fund
       - name: Assemble the static demo
         run: |
           mkdir -p _site/assets
@@ -48,8 +48,8 @@ jobs:
           cp -R dashboard/companion _site/companion
           cp -R dashboard/docs _site/docs
           # Match the Docker distribution and keep all imports relative to the Pages project path.
-          three=.github/tools/e2e/node_modules/three
-          version=$(node -p 'require("./.github/tools/e2e/node_modules/three/package.json").version')
+          three=tests/e2e/node_modules/three
+          version=$(node -p 'require("./tests/e2e/node_modules/three/package.json").version')
           vendor=_site/vendor/three
           mkdir -p "$vendor/build"
           cp "$three/LICENSE" "$vendor/"

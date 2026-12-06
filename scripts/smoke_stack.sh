@@ -718,35 +718,6 @@ else
   ko "Docker API proxy allowlist" "${proxy:-no answer}"
 fi
 
-# The probe is opt-in for a disposable project. Recreate, rather than restart, so a
-# writable layer cannot masquerade as persistence. Verify the major and original mount path.
-if [ "$VERIFY_PERSISTENCE" = 1 ] && [ "$FAIL" = 0 ]; then
-  step "PostgreSQL persists after container recreation"
-  pg() { "${DC[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -Atq -U postgres -d postgres "$@"; }
-  persistence_marker="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
-  original_id="$("${DC[@]}" ps -q postgres)"
-  if [ -n "$original_id" ] \
-    && pg -v "marker=$persistence_marker" <<'SQL'
-CREATE TABLE factory_ci_persistence_probe (marker text NOT NULL);
-INSERT INTO factory_ci_persistence_probe VALUES (:'marker');
-SQL
-  then
-    if "${DC[@]}" up -d --no-deps --force-recreate --wait --wait-timeout 90 postgres \
-      && recreated_id="$("${DC[@]}" ps -q postgres)" \
-      && [ -n "$recreated_id" ] && [ "$recreated_id" != "$original_id" ] \
-      && [ "$(pg -c "SELECT current_setting('server_version_num')::int / 10000")" = 17 ] \
-      && [ "$(pg -c 'SHOW data_directory')" = /var/lib/postgresql/data ] \
-      && [ "$(pg -c 'SELECT marker FROM factory_ci_persistence_probe')" = "$persistence_marker" ] \
-      && pg -c 'DROP TABLE factory_ci_persistence_probe'; then
-      ok "PostgreSQL 17 reused its named volume after recreation"
-    else
-      ko "PostgreSQL persistence after recreation"
-    fi
-  else
-    ko "write PostgreSQL persistence marker"
-  fi
-fi
-
 # ---------------------------------------------------------------- Langfuse rehearsal
 langfuse_images() { # rendered config path -> running container IDs with exact expected references
   local config="$1" service container image expected
@@ -845,9 +816,17 @@ PY
 rehearse_langfuse_v4() {
   local old_ids new_ids storage_ids marker new_marker metadata trace_id observation_id new_trace_id canary status model_id
   step "Langfuse v$LF_V3_VERSION to v$LF_V4_VERSION (disposable data, paired upgrade)"
-  if ! old_ids="$(langfuse_images "$CONFIG_JSON")" || ! storage_ids="$(langfuse_backing_ids)" \
-    || ! wait_langfuse_version "$LF_V3_VERSION" || ! wait_langfuse_v3_migrations; then
-    ko "Langfuse rehearsal has the exact running v$LF_V3_VERSION cohort, storage and completed active migrations"
+  if ! old_ids="$(langfuse_images "$CONFIG_JSON")"; then
+    ko "Langfuse v$LF_V3_VERSION web and worker match the configured images"
+    return
+  elif ! storage_ids="$(langfuse_backing_ids)"; then
+    ko "Langfuse database, queue and object store containers are present"
+    return
+  elif ! wait_langfuse_version "$LF_V3_VERSION"; then
+    ko "Langfuse readiness did not report v$LF_V3_VERSION within 120s"
+    return
+  elif ! wait_langfuse_v3_migrations; then
+    ko "Langfuse v$LF_V3_VERSION active migrations did not finish within 120s"
     return
   fi
   marker="upgrade-old-$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
@@ -891,6 +870,37 @@ rehearse_langfuse_v4() {
   fi
 }
 if [ "$VERIFY_LANGFUSE_V4" = 1 ] && [ "$FAIL" = 0 ]; then rehearse_langfuse_v4; fi
+
+# Recreate PostgreSQL last. Interrupting the database before the Langfuse
+# rehearsal can leave its web and worker connection pools stale.
+# The probe is opt-in for a disposable project. Recreate, rather than restart, so a
+# writable layer cannot masquerade as persistence. Verify the major and original mount path.
+if [ "$VERIFY_PERSISTENCE" = 1 ] && [ "$FAIL" = 0 ]; then
+  step "PostgreSQL persists after container recreation"
+  pg() { "${DC[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -Atq -U postgres -d postgres "$@"; }
+  persistence_marker="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+  original_id="$("${DC[@]}" ps -q postgres)"
+  if [ -n "$original_id" ] \
+    && pg -v "marker=$persistence_marker" <<'SQL'
+CREATE TABLE factory_ci_persistence_probe (marker text NOT NULL);
+INSERT INTO factory_ci_persistence_probe VALUES (:'marker');
+SQL
+  then
+    if "${DC[@]}" up -d --no-deps --force-recreate --wait --wait-timeout 90 postgres \
+      && recreated_id="$("${DC[@]}" ps -q postgres)" \
+      && [ -n "$recreated_id" ] && [ "$recreated_id" != "$original_id" ] \
+      && [ "$(pg -c "SELECT current_setting('server_version_num')::int / 10000")" = 17 ] \
+      && [ "$(pg -c 'SHOW data_directory')" = /var/lib/postgresql/data ] \
+      && [ "$(pg -c 'SELECT marker FROM factory_ci_persistence_probe')" = "$persistence_marker" ] \
+      && pg -c 'DROP TABLE factory_ci_persistence_probe'; then
+      ok "PostgreSQL 17 reused its named volume after recreation"
+    else
+      ko "PostgreSQL persistence after recreation"
+    fi
+  else
+    ko "write PostgreSQL persistence marker"
+  fi
+fi
 
 # ------------------------------------------------------------------------ summary
 step "Summary"
