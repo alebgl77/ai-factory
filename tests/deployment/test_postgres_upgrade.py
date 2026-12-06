@@ -3,13 +3,22 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_postgres_major_updates_require_a_separate_migration():
+    policy = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text(encoding="utf-8"))
+    compose = next(entry for entry in policy["updates"] if entry["package-ecosystem"] == "docker-compose")
+    postgres = [rule for rule in compose["ignore"] if rule["dependency-name"] == "postgres"]
+    assert postgres == [{"dependency-name": "postgres", "update-types": ["version-update:semver-major"]}]
 
 
 def render(*overlays):
@@ -24,7 +33,7 @@ def test_postgres18_target_does_not_mount_or_replace_the_postgres17_volume():
     baseline = render()["services"]["postgres"]
     target = render("docker-compose.postgres18.yml")["services"]["postgres"]
     assert baseline["image"] == "postgres:17.11-alpine"
-    assert target["image"].startswith("postgres:18.4-alpine@sha256:")
+    assert re.fullmatch(r"postgres:18\.\d+-alpine@sha256:[a-f0-9]{64}", target["image"])
     assert target["environment"]["PGDATA"] == "/var/lib/postgresql/18/docker"
     base_volumes = [volume for volume in baseline["volumes"] if volume["type"] == "volume"]
     target_volumes = [volume for volume in target["volumes"] if volume["type"] == "volume"]
