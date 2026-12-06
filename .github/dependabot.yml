@@ -22,6 +22,9 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+        # A Scorecard bump requires a matching review in licenses/third_party.yaml.
+        # Keep its PR separate so it cannot block unrelated security tooling.
+        exclude-patterns: ["ossf/scorecard-action"]
 
   # Python: API runtime and tests, visual-pack script, simulators, guardrail tests, CI tools.
   # Every directory holds requirements*.in files and the hash-pinned requirements*.txt locks
@@ -58,7 +61,7 @@ updates:
   # CI-only e2e tools (Playwright). Three.js is pinned by hand: it must stay the version that
   # dashboard/Dockerfile vendors and dashboard/index.html imports.
   - package-ecosystem: npm
-    directory: /.github/tools/e2e
+    directory: /tests/e2e
     schedule:
       interval: weekly
       day: monday
@@ -117,6 +120,10 @@ updates:
     commit-message:
       prefix: deps
     ignore:
+      # PostgreSQL 18 has a different volume layout. Advance the migration
+      # overlay independently, never switch the persistent 17 volume in place.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
       - dependency-name: langfuse/langfuse
         update-types: ["version-update:semver-major"]
       - dependency-name: langfuse/langfuse-worker
