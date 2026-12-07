@@ -5,5 +5,5 @@
 # Python 3.12; the Dockerfile installs it with --require-hashes:
 #   pip-compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url \
 #     --output-file requirements.txt requirements.in
-httpx==0.28.1
-PyYAML==6.0.3
+httpx==0.29.0
+PyYAML==6.0.4
