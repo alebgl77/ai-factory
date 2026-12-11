@@ -1,0 +1,119 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Un agent IA peut-il relancer une commande ERP sans doublon ? · AI Factory</title>
+  <meta name="description" content="Testez trois décisions sur une commande fictive, téléchargez les tests Gherkin et reproduisez la perte de réponse avec le SDK Python d’AI Factory.">
+  <link rel="canonical" href="https://alebgl77.github.io/ai-factory/docs/validation-agent.html">
+  <link rel="alternate" hreflang="en" href="https://alebgl77.github.io/ai-factory/docs/agent-approval.html">
+  <link rel="alternate" hreflang="fr" href="https://alebgl77.github.io/ai-factory/docs/validation-agent.html">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Un agent IA peut-il relancer une commande ERP sans doublon ?">
+  <meta property="og:description" content="Testez trois décisions sur une commande fictive, téléchargez les tests Gherkin et reproduisez la perte de réponse avec le SDK Python d’AI Factory.">
+  <meta property="og:url" content="https://alebgl77.github.io/ai-factory/docs/validation-agent.html">
+  <meta property="og:image" content="https://alebgl77.github.io/ai-factory/docs/media/ai-factory-cover.fr.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="./agent-approval.css">
+  <script defer src="./agent-approval.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="../?lang=fr"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path fill="currentColor" d="M1 22V10l8-6v8l8-6v8l8-6v14H1Z"/><path stroke="#d7fa68" stroke-width="3" d="M5 18h4m3 0h4m3 0h3"/></svg> AI Factory</a>
+    <nav><a href="./index.html">Guide</a><a href="./agent-approval.html" lang="en" hreflang="en">English</a><a href="https://github.com/alebgl77/ai-factory">GitHub ↗</a></nav>
+  </header>
+  <main>
+    <div class="exercise">
+      <div class="intro">
+        <p class="label">Atelier · Agent IA et ERP</p>
+        <h1>L’ERP ne répond plus.<br> Faut-il réessayer ?</h1>
+        <p class="lead">Un agent doit créer un seul brouillon de commande. Le montant change, puis la réponse se perd. À vous de choisir la suite.</p>
+        <p class="note">Données fictives · Sans compte · Réponses locales</p>
+        <a class="download" href="./validation-agent.feature" download>↓ &nbsp;Télécharger les 3 scénarios Gherkin</a>
+        <p class="hint">Fichier .feature modifiable. Reliez les étapes à votre connecteur pour automatiser ces tests.</p>
+      </div>
+      <div class="panel">
+        <div class="strip"><span class="label">Example Atelier</span><div class="steps" aria-hidden="true"><span class="active"></span><span></span><span></span></div></div>
+        <noscript><p>Activez JavaScript pour répondre ou téléchargez les scénarios.</p></noscript>
+        <section class="round">
+          <div class="slip">
+            <p class="label">Décision 01 / 03</p>
+            <h2 tabindex="-1">Montant modifié</h2>
+            <dl><div><dt>Montant approuvé</dt><dd>1 289 €</dd></div><div><dt>Nouvelle demande</dt><dd>1 299 €</dd></div></dl>
+          </div>
+          <p class="prompt">Le CRM ajoute 10 € avant que l’agent ne commence l’écriture. L’accord initial suffit-il ?</p>
+          <div class="choices">
+            <button type="button" class="answer"><span aria-hidden="true">A</span>Conserver l’accord</button>
+            <button type="button" class="answer" data-correct><span aria-hidden="true">B</span>Demander un nouvel accord</button>
+          </div>
+          <div class="feedback" data-good="Bonne décision." data-bad="À revoir." tabindex="-1" hidden>
+            <p><strong></strong> L’accord portait sur la première version. La nouvelle demande repasse en validation. À ce stade, l’ERP doit contenir zéro brouillon.</p>
+            <button type="button" class="next">Décision suivante →</button>
+          </div>
+        </section>
+        <section class="round" hidden>
+          <div class="slip">
+            <p class="label">Décision 02 / 03</p>
+            <h2 tabindex="-1">Réponse perdue</h2>
+            <dl><div><dt>Montant approuvé</dt><dd>1 299 €</dd></div><div><dt>Résultat de l’envoi</dt><dd>Inconnu</dd></div></dl>
+          </div>
+          <p class="prompt">La nouvelle version est approuvée. Le délai expire pendant l’envoi. Comment reprendre après le redémarrage ?</p>
+          <div class="choices">
+            <button type="button" class="answer" data-correct><span aria-hidden="true">A</span>Réutiliser la même référence</button>
+            <button type="button" class="answer"><span aria-hidden="true">B</span>Générer une nouvelle référence</button>
+          </div>
+          <div class="feedback" data-good="Bonne décision." data-bad="À revoir." tabindex="-1" hidden>
+            <p><strong></strong> L’ERP peut déjà avoir enregistré la commande. Ici, il garantit une référence unique. Reprenez la même opération avec la même clé, puis relisez le brouillon. Sans cette garantie, vérifiez l’état avant toute relance.</p>
+            <button type="button" class="next">Décision suivante →</button>
+          </div>
+        </section>
+        <section class="round" hidden>
+          <div class="slip">
+            <p class="label">Décision 03 / 03</p>
+            <h2 tabindex="-1">Reprise terminée</h2>
+            <dl><div><dt>Montant attendu</dt><dd>1 299 €</dd></div><div><dt>État du traitement</dt><dd>Exécuté</dd></div></dl>
+          </div>
+          <p class="prompt">L’agent annonce un succès. Quelle preuve vous permet de clore le dossier ?</p>
+          <div class="choices">
+            <button type="button" class="answer"><span aria-hidden="true">A</span>Le dernier message de succès</button>
+            <button type="button" class="answer" data-correct><span aria-hidden="true">B</span>Un seul brouillon au bon montant</button>
+          </div>
+          <div class="feedback" data-good="Bonne décision." data-bad="À revoir." tabindex="-1" hidden>
+            <p><strong></strong> La relecture dans l’ERP doit confirmer la référence et les 1 299 €. Une nouvelle reprise doit retrouver le même résultat et laisser le compteur à un.</p>
+            <button type="button" class="next">Voir le bilan →</button>
+          </div>
+        </section>
+        <section id="summary" hidden>
+          <p class="label">Bilan</p>
+          <h2 tabindex="-1"><span id="score">0</span>/3 décisions justes au premier essai</h2>
+          <p>Une approbation par version, une référence stable et une vérification dans l’ERP. Vous pouvez maintenant reproduire le scénario en Python.</p>
+          <a class="next" href="#python">Reproduire la panne en Python ↓</a>
+          <button type="button" id="restart">Recommencer</button>
+        </section>
+      </div>
+    </div>
+    <section class="kit" id="python">
+      <p class="label">À réutiliser</p>
+      <h2>Testez votre propre intégration</h2>
+      <div class="columns">
+        <div>
+          <h3>Reproduire la panne en Python</h3>
+          <p>Depuis la racine du dépôt, dans un environnement virtuel Python 3.11 ou plus récent. L’exemple utilise deux bases SQLite temporaires et simule la perte de réponse après écriture.</p>
+          <pre><code>python -m pip install ./api
+python examples/adaptive_workbench.py</code></pre>
+          <p>Le rapport doit indiquer <code>erp_recovery.draft_count = 1</code> et <code>erp_recovery.lost_response_recovered = true</code>.</p>
+          <a href="https://github.com/alebgl77/ai-factory/blob/main/examples/adaptive_workbench.py">Voir l’exemple Python ↗</a>
+        </div>
+        <div>
+          <h3>Essayer une approbation manuelle</h3>
+          <p>Dans le dossier Aster, saisissez un motif, cliquez sur « Approuver » et cherchez le reçu simulé <code>ERP-DRAFT-104</code> dans l’historique.</p>
+          <a href="../companion/index.html?lang=fr&amp;demo_case=DEMO-104&amp;demo_revision=1">Tester la validation dans la démo →</a>
+          <p><a href="https://github.com/alebgl77/ai-factory/blob/main/docs/fr/ADAPTIVE_WORKBENCH.md#brancher-un-adaptateur-de-brouillons-erp">Brancher un ERP ↗</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer><span>Cet atelier illustre les règles de l’exemple Python. Il ne teste aucun ERP réel.</span><a href="https://github.com/alebgl77/ai-factory/issues/new?template=bug_report.yml">Signaler un blocage ↗</a></footer>
+</body>
+</html>
