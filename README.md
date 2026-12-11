@@ -10,6 +10,8 @@ self-hosted stack for private pilots.
 
 **[Open the 3D demo](https://alebgl77.github.io/ai-factory/?lang=en)** · [Documentation](docs/README.md) · [Install](#local-quick-start-no-key-at-all) · [Architecture](docs/ARCHITECTURE.md) · [Technologies](#technology-stack)
 
+**[The ERP timed out. Should your agent retry?](https://alebgl77.github.io/ai-factory/docs/agent-approval.html)** Make three decisions and take the Gherkin scenarios back to your team.
+
 <img src="dashboard/docs/media/ai-factory-cover.en.jpg" width="1200" alt="AI Factory. The AI operations workspace. An isometric operations floor connects agents, decisions and models.">
 
 | Explore the public demo | What to try |

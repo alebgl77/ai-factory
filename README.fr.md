@@ -10,6 +10,8 @@ dépôt propose une démo dans le navigateur et une pile auto-hébergée pour le
 
 **[Ouvrir la démo 3D](https://alebgl77.github.io/ai-factory/?lang=fr)** · [Documentation](docs/fr/README.md) · [Installer](#démarrage-local-sans-aucune-clé) · [Architecture](docs/fr/ARCHITECTURE.md) · [Technologies](#pile-technologique)
 
+**[L’ERP ne répond plus. Faut-il réessayer ?](https://alebgl77.github.io/ai-factory/docs/validation-agent.html)** Décidez à trois étapes clés et récupérez les tests Gherkin pour votre connecteur.
+
 <img src="dashboard/docs/media/ai-factory-cover.fr.jpg" width="1200" alt="AI Factory. Le poste de pilotage de l’IA. Un centre d’opérations en vue isométrique relie agents, décisions et modèles.">
 
 | Explorer la démo publique | À essayer |
