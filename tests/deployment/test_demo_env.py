@@ -44,6 +44,7 @@ class DemoEnvironmentTests(unittest.TestCase):
         output = self.bootstrap()
         actual = assignments(self.env)
         self.assertEqual(actual.keys(), original.keys())
+        self.assertEqual(actual["LITELLM_IMAGE"], "", "The demo must use the image pinned in Compose")
         changed = {key for key, value in original.items() if "change-me" in value} | {"LANGFUSE_ENCRYPTION_KEY"}
         self.assertEqual({key for key in original if original[key] != actual[key]}, changed)
         self.assertEqual(len({actual[key] for key in changed}), len(changed))
