@@ -265,6 +265,11 @@ if (!process.env.E2E_BASE_URL) {
   check('placement distinguishes the recommendation from direct gateway behavior',
     (await page.locator('#cBody .cnote').textContent()).includes('Direct C3, C4 requests require the local GPU') &&
     (await page.locator('#cBody .cnote').textContent()).includes('does not enqueue work'));
+  const gpuCards = page.locator('#cBody .gpu-card');
+  check('placement reports each device with the simulated telemetry label',
+    await gpuCards.count() === await page.evaluate(() => window.__twin.SNAP.gpu.devices.length) &&
+    (await gpuCards.first().textContent()).includes('gpu0') &&
+    /simulated/i.test(await gpuCards.first().textContent()));
   await page.keyboard.press('Escape');
   await page.getByRole('tab', { name: 'Planning', exact: true }).click();
   check('the weekly export is labelled in English', await page.getByText('Weekly export', { exact: true }).count() === 1);

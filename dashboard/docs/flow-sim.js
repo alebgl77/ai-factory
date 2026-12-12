@@ -239,6 +239,8 @@
       local: local * scale, remote: remote * scale,
       input: input * scale, output: output * scale, tokens: (input + output) * scale,
       latencyMs, eur: Number((eur * scale).toFixed(6)),
+      // Normalize before rounding the batch total, especially for single requests.
+      costPerThousand: outcome === 'delivered' ? Number((eur * 1000).toFixed(6)) : null,
       warnings: [...warnings], steps, followed,
     };
   }

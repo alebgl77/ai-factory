@@ -150,6 +150,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install --require-hashes -r api/requirements.txt
+      - run: python scripts/check_licenses.py --self-test
       - run: python scripts/check_licenses.py
 
   secrets:
@@ -207,7 +208,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cp .env.example .env
+      - name: Initialize the same demo environment as local and Codespaces installs
+        run: python3 scripts/init_demo_env.py
       # The checks below run the exact images that docker-compose.yml pins (read from its
       # resolved configuration), so a Dependabot bump is validated with the new version.
       - name: docker compose config (every combination of the optional profiles)
@@ -301,6 +303,8 @@ jobs:
           node tests/e2e/flow-lab.mjs
       - name: Mobile Companion and QR handoff
         run: node tests/e2e/companion.mjs
+      - name: ERP approval exercise, results and keyboard replay
+        run: node tests/e2e/agent-approval.mjs
 
   release-integrity:
     name: Release image identity (local registry)
@@ -358,7 +362,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cp .env.example .env
       - name: PostgreSQL 17 to 18 restore rehearsal
         env:
           UPGRADE_PROJECT: factory-ci-postgres18-${{ github.run_id }}-${{ github.run_attempt }}

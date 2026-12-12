@@ -67,7 +67,7 @@ Chaque alerte donne une économie mensuelle estimée et une action.
 | `low_cache_hit` | requêtes répétées ≥ 40 % et taux de cache ≤ 20 % | part d'entrée répétée non servie par le cache | cache de prompt ou cache sémantique dans la passerelle |
 | `retry_storm` | relances > 5 % des requêtes (critique au double) | coût des relances au-delà du seuil | backoff exponentiel, disjoncteur, correction des schémas d'outils |
 | `prompt_bloat` | taille moyenne du prompt +30 % sur la période | tokens d'entrée ajoutés | compresser le contexte, réduire le top-k RAG, versionner le prompt |
-| `idle_gpu` | GPU local < 10 % d'utilisation pendant ≥ 4 h consécutives | énergie consommée à vide | planifier réindexations et évaluations sur ces créneaux, ou veille |
+| `idle_gpu` | GPU utilisé à moins de 10 % pendant au moins 4 relevés horaires consécutifs pour une même source et un même numéro de GPU | énergie consommée à vide | planifier réindexations et évaluations sur ces créneaux, ou veille |
 | `orphan_index` | index vectoriel sans requête depuis > 14 jours ou sans use case actif | coût mensuel de l'index | archiver le snapshot puis supprimer la collection |
 | `eval_overspend` | évaluations > 25 % du coût LLM du use case | dépassement au-delà de 25 % | échantillonner le jeu d'évaluation, juge plus petit |
 | `budget_breach` | consommé ou prévision ≥ 90 % du budget du centre (critique à 100 %) | dépassement prévu | appliquer les économies proposées ou réviser le budget |

@@ -43,7 +43,7 @@
       </div>
       <div class="panel">
         <div class="strip"><span class="label">Brouillon de commande</span><div class="steps" aria-hidden="true"><span class="active"></span><span></span><span></span></div></div>
-        <noscript><p>Activez JavaScript pour répondre ou téléchargez les scénarios.</p></noscript>
+        <noscript><p>Activez JavaScript pour répondre. Vous pouvez aussi <a href="./validation-agent.feature" download>télécharger les scénarios</a>.</p></noscript>
         <section class="round">
           <div class="slip">
             <p class="label">Décision 01 / 03</p>
@@ -66,13 +66,13 @@
             <h2 tabindex="-1">Réponse perdue</h2>
             <dl><div><dt>Montant approuvé</dt><dd>1 299 €</dd></div><div><dt>Résultat de l’envoi</dt><dd>Inconnu</dd></div></dl>
           </div>
-          <p class="prompt">La nouvelle version est approuvée. Le délai expire pendant l’envoi. Comment reprendre après le redémarrage ?</p>
+          <p class="prompt">La nouvelle version est approuvée. Le délai expire pendant l’envoi. Cet ERP garantit un seul brouillon par référence. Après redémarrage, quelle référence utiliser pour la même commande ?</p>
           <div class="choices">
             <button type="button" class="answer" data-correct><span aria-hidden="true">A</span>Réutiliser la même référence</button>
             <button type="button" class="answer"><span aria-hidden="true">B</span>Générer une nouvelle référence</button>
           </div>
           <div class="feedback" data-good="Bonne décision." data-bad="À revoir." tabindex="-1" hidden>
-            <p><strong></strong> L’ERP peut déjà avoir enregistré la commande. Ici, il garantit une référence unique. Reprenez la même opération avec la même clé, puis relisez le brouillon. Sans cette garantie, vérifiez l’état avant toute relance.</p>
+            <p><strong></strong> L’ERP peut déjà avoir enregistré la commande. Réutilisez la clé uniquement pour la même opération approuvée, puis relisez le brouillon. Si l’ERP ne garantit pas l’unicité, suspendez toute relance et vérifiez ses enregistrements.</p>
             <button type="button" class="next">Décision suivante →</button>
           </div>
         </section>
@@ -95,8 +95,19 @@
         <section id="summary" hidden>
           <p class="label">Bilan</p>
           <h2 tabindex="-1"><span id="score">0</span>/3 décisions justes au premier essai</h2>
-          <p>Une approbation par version, une référence stable et une vérification dans l’ERP. Vous pouvez maintenant reproduire le scénario en Python.</p>
-          <a class="next" href="#python">Reproduire la panne en Python ↓</a>
+          <p>Ouvrez chaque décision pour retrouver votre réponse et son explication.</p>
+          <ol id="review"></ol>
+          <template id="review-entry">
+            <li>
+              <details>
+                <summary><span class="review-title"></span> <strong></strong></summary>
+                <p>Votre choix · <span class="picked"></span></p>
+                <p class="expected">Bonne réponse · <span></span></p>
+                <p class="explanation"></p>
+              </details>
+            </li>
+          </template>
+          <a class="next" href="#python">Reproduire la panne en Python&nbsp;↓</a>
           <button type="button" id="restart">Recommencer</button>
         </section>
       </div>
@@ -114,9 +125,9 @@ python examples/adaptive_workbench.py</code></pre>
           <a href="https://github.com/alebgl77/ai-factory/blob/main/examples/adaptive_workbench.py">Voir l’exemple Python ↗</a>
         </div>
         <div>
-          <h3>Essayer une approbation manuelle</h3>
-          <p>Dans le dossier Aster, saisissez un motif, cliquez sur « Approuver » et cherchez le reçu simulé <code>ERP-DRAFT-104</code> dans l’historique.</p>
-          <a href="../companion/index.html?lang=fr&amp;demo_case=DEMO-104&amp;demo_revision=1">Tester la validation dans la démo →</a>
+          <h3>Essayer une autre validation simulée</h3>
+          <p>Dans la démo publique, examinez le brouillon Aster de 2 450 €. Saisissez un motif fictif, cliquez sur « Approuver » et cherchez le reçu simulé <code>ERP-DRAFT-104</code> dans l’historique.</p>
+          <a href="https://alebgl77.github.io/ai-factory/companion/index.html?lang=fr&amp;demo_case=DEMO-104&amp;demo_revision=1" rel="noreferrer">Ouvrir la démo publique sur GitHub Pages ↗</a>
           <p><a href="https://github.com/alebgl77/ai-factory/blob/main/docs/fr/ADAPTIVE_WORKBENCH.md#brancher-un-adaptateur-de-brouillons-erp">Brancher un ERP ↗</a></p>
         </div>
       </div>

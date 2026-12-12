@@ -53,7 +53,7 @@ OpenAPI documentation: `http://localhost:8000/api/v1/docs`.
 
 ## Endpoints
 
-`/api/v1/health`, `/snapshot`, `/registry[/{id}]`, `POST /registry/{id}/model-version`,
+`/api/v1/health`, `/api/v1/ready`, `/snapshot`, `/registry[/{id}]`, `POST /registry/{id}/model-version`,
 `POST /registry/{id}/assessment`, `/costs?days=30&mode=showback|chargeback`, `/pipeline`,
 `/dataloop`, `/placement`, `POST /placement/decide`, `/agentops`, `/catalog`, `/skills`, `/gpu`,
 `/grafana/dashboards`, `/grafana/metric/{name}`, `GET|PUT /spaces/state`, `/audit`,
@@ -108,7 +108,8 @@ warning, or a broken or unavailable audit chain; `warnings` lists the reason cod
 | `none` (default, demo) | Nobody is authenticated. Every request acts as role `admin`; identity headers are **ignored** whatever their source. Health and `meta.security` say `status: demo`, warning `auth_disabled`. |
 | `proxy` | An SSO proxy in front of the API (oauth2-proxy, or any equivalent) authenticates the user and forwards `X-Forwarded-User`, `X-Forwarded-Email` and `X-Forwarded-Groups` (one comma-separated value, as oauth2-proxy sends it). The API reads them **only** when the TCP peer is in `FACTORY_TRUSTED_PROXIES`. Any other request to `/api/*` is refused with 401 before its body is read, unknown paths included (deny by default). Duplicate, over-long or control-character identity headers are refused. |
 
-`/api/v1/health` stays public (liveness probe; it carries no identity and no secret). `/metrics`
+The container probes `/api/v1/ready` for local readiness. Use `/api/v1/health` to diagnose data
+sources and security posture. Both endpoints are public at the API boundary. `/metrics`
 is not routed by the edge proxy. A misconfiguration fails closed: an unknown mode is treated as
 `proxy`, an invalid or catch-all CIDR is dropped, a group mapped to an unknown role is ignored,
 and each case is reported in `security.warnings`.

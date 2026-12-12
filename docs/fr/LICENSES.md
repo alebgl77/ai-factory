@@ -92,6 +92,21 @@ correspond à l'inventaire.
 
 ## Dépendances Python des services écrits pour l'usine
 
+Le rapport distingue chaque couple formé par le nom normalisé du paquet et sa version exacte.
+Une déclaration comme `httpx>=0.28,<1` garde sa propre ligne à côté de chaque version verrouillée.
+Quand les tests et l’application partagent la même version, la ligne mentionne les deux chemins
+et compte comme dépendance d’exécution.
+
+Pour une version verrouillée, le contrôle cherche d’abord les métadonnées de cette version dans
+`api/.venv` ou l’interpréteur courant, puis sa fiche PyPI, puis la licence en commentaire dans
+le fichier de dépendances. Une entrée manuelle dans `python_overrides` est prioritaire pour
+l’ensemble du paquet. En mode `--offline`, le contrôle ignore PyPI et signale une violation
+si la licence reste inconnue.
+
+Lancez `python scripts/check_licenses.py --self-test` pour vérifier ce comportement hors réseau.
+Le cas fictif accepte la version 1.0 sous MIT, refuse la 2.0 sous GPL et signale une licence
+inconnue pour la 3.0. La version 4.0 utilise la licence déclarée dans son fichier de test.
+
 Relevé du 2026-11-03 (`python scripts/check_licenses.py` donne l'état courant) :
 
 | Portée | Paquets | Licences |
@@ -139,10 +154,8 @@ Les forks ne sont jamais intégrés.
 `python scripts/check_licenses.py` affiche un tableau et sort en **erreur (code 1)** si :
 
 - la licence du dépôt n'est pas MIT ;
-- une dépendance Python de `api/`, `sim/*` ou `compose/*` n'est pas permissive (MPL-2.0 tolérée
-  sous condition) ou a une licence inconnue. Sources, dans l'ordre : métadonnées installées
-  (`api/.venv` ou l'interpréteur courant), PyPI, licence déclarée en commentaire dans le fichier
-  requirements ; `python_overrides` de l'inventaire pour un cas vérifié à la main ;
+- une dépendance Python de `api/`, `sim/*` ou `compose/*` a une licence inconnue ou enfreint
+  la politique ci-dessus, y compris la condition applicable à MPL-2.0
 - une image de `docker-compose.yml` ou un `FROM` d'un Dockerfile du dépôt n'est pas inventorié
   dans `licenses/third_party.yaml`, n'a pas d'URL de source ou d'usage valide ;
 - une image AGPL n'est pas un `separate-service` non modifié ; une licence refusée apparaît ;

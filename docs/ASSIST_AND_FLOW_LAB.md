@@ -29,6 +29,12 @@ The simulator multiplies each deterministic path by its request count. Retrieval
 
 The browser keeps the 12 most recent simulations, including graph, fictional parameters and engine version, for replay and comparison. A content security policy blocks outbound connections from the lab. The inference service for private assistance runs on a separate path. [Flow Lab page](../dashboard/docs/flow-lab.html)
 
+### Comparing batches
+
+The previous batch becomes the baseline when no simulation is selected. The selection follows the same simulation as new batches arrive. If it leaves the 12 most recent runs, the lab clears the comparison and asks you to choose again.
+
+The **Change** column subtracts the baseline from the current batch. Delivery rate is the share of requests that reach a destination. Its change is measured in percentage points. To compare batches of different sizes, the lab prices 1,000 successful deliveries on the same simulated path before rounding. A batch with no deliveries has no cost per delivery, so the lab shows **N/A** for that value and its change. Batch cost still includes any inference performed before a failure.
+
 ## Acceptance walkthrough
 
 | Exercise | Verify |
@@ -38,6 +44,8 @@ The browser keeps the 12 most recent simulations, including graph, fictional par
 | Put a model out of service | Alternate route or explicit failure, according to the edges |
 | Add a cycle or invalid edge | Validation rejects the run |
 | Reopen a result | Topology, scenario, metrics and engine version are available |
+| Double the nominal batch size | Batch cost doubles while delivery rate and cost per 1,000 deliveries stay constant |
+| Run a batch with the oldest of 12 results selected | The selection clears and an expiry notice replaces the comparison |
 | Ask for a draft then return to the form | The user controls insertion and separate submission |
 | Change session during private assistance | Session check before display and withdrawal of now-inaccessible output |
 | Prepare briefs with the two source choices | Distinct source mode and no automatic transmission to sources |

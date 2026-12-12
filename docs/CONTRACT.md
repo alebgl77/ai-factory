@@ -280,7 +280,7 @@ Environment (all optional, see `.env.example`):
 | `FACTORY_ROLE_MAP` | comma-separated `group:role` items; roles `viewer`, `editor`, `maintainer`, `approver`, `admin` |
 | `FACTORY_DEFAULT_ROLE` | role of an authenticated user without mapped group (default: none, so 403) |
 | `FACTORY_RATE_LIMIT_PER_MIN`, `FACTORY_RATE_LIMIT_BURST` | write rate limit per actor, or per client IP without authentication (default 60 and 20; 0 disables) |
-| `FACTORY_CONNECTOR_TIMEOUT_S`, `FACTORY_CACHE_TTL_S` | connector timeout and TTL of raw telemetry and assembled snapshots |
+| `FACTORY_CONNECTOR_TIMEOUT_S`, `FACTORY_CACHE_TTL_S` | Connector timeout (0.2–10 s, default 2) and cache lifetime of raw telemetry and assembled snapshots (default 10 s, 0 disables both). Compose passes both settings to the API. |
 | `FACTORY_COST_FX` | positive finite rate from LiteLLM price unit to EUR, shared by gateway metrics and API spend fallback |
 
 The API rejects `LITELLM_MASTER_KEY` and `LITELLM_MASTER_KEY_FILE`. A direct key and a file
@@ -293,7 +293,7 @@ Endpoints (JSON, read endpoints are GET):
 | Path | Content |
 |---|---|
 | `/api/v1/health` | `{status, mode, sources:{prometheus,grafana,langfuse,litellm,qdrant}: bool, security:{...} (same object as meta.security)}`; public (probes) |
-| `/api/v1/ready` | Public local readiness probe. HTTP 200 with `{"status":"ready"}` or HTTP 503 with `{"status":"not_ready"}`. |
+| `/api/v1/ready` | Local readiness probe used by the API image, Compose and Helm. Returns HTTP 200 with `{"status":"ready"}` or HTTP 503 with `{"status":"not_ready"}` without contacting remote sources. |
 | `/api/v1/snapshot` | everything the dashboard needs, schema in section 4 |
 | `/api/v1/registry` and `/api/v1/registry/{id}` | evaluated use cases (risk tier, flags, controls) |
 | `POST /api/v1/registry/{id}/model-version` | see 2.4 |
@@ -521,7 +521,17 @@ Requests carry `metadata.usecase` (and `metadata.agent`) for cost attribution.
   `factory_llm_agent_tokens_total{agent,usecase,direction}`,
   `factory_llm_sensitive_reroutes_total{from_model,usecase}`; `factory_llm_latency_seconds` carries
   `deployment`. GPU series carry `gpu_source` = `sim` | `dcgm` | `dcgm-remote`; gpu-sim exports
-  `factory_gpu_sim_source_up`.
+  `factory_gpu_sim_source_up`. For live devices, each `gpu.series[].device` matches a `gpu.devices[].id`.
+  The snapshot groups by `(gpu_source, gpu, instance)`. Repeated GPU numbers get a source suffix.
+  If several exporters share that source and number, the ID also includes a short digest of the
+  instance. IDs join devices to samples within a snapshot. Missing instantaneous readings and
+  missing historical power are `null`. A reported zero remains numeric.
+  The `telemetry` field on a live device identifies simulated data even in mixed fleets. Real
+  devices take precedence for placement and idle alerts. Simulated readings alone can inform
+  these calculations only when demo data is allowed. Live spending never includes estimated
+  savings from simulated GPUs or fictional indexes. The placement plan counts workloads per
+  target. With multiple eligible GPUs and no per-device allocation, `sensitive_sessions` is
+  `null` on those devices when the target has sensitive workloads.
 - Dashboard: visit mode (first-person walk, `window.__twin.pov` test hook) and the optional visual
   pack `dashboard/assets/assets.js` (`window.__AF_ASSETS`, see `docs/ASSETS.md`).
 - Gateway guardrails (compose/litellm/factory_callbacks.py): `factory_llm_guardrail_events_total{type,action,usecase}`

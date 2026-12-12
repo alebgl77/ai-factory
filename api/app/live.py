@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import logging
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable
 
@@ -40,39 +41,52 @@ def _soft(fn: Callable[[], Any], what: str) -> Any:
 def gpu_from_prometheus(conns: Connectors, now: dt.datetime) -> dict[str, Any] | None:
     """DCGM metrics (real dcgm-exporter or sim/gpu-sim). The ``gpu_source`` label set by the
     Prometheus relabelling (sim | dcgm | dcgm-remote) tells simulated telemetry apart."""
-    devices: dict[tuple[str, str], dict[str, Any]] = {}
+    def device_key(metric: dict[str, Any]) -> tuple[str, str, str]:
+        return (str(metric.get("gpu_source") or "dcgm"), str(metric.get("gpu", "0")),
+                str(metric.get("instance") or ""))
+
+    def reading(value: float | None) -> float | None:
+        return round(value, 1) if value is not None else None
+
+    devices: dict[tuple[str, str, str], dict[str, Any]] = {}
     for key, metric in DCGM.items():
-        for s in conns.prometheus.query(f"max by (gpu, modelName, gpu_source) ({metric})"):
-            src = str(s["metric"].get("gpu_source") or "dcgm")
-            gid = str(s["metric"].get("gpu", "0"))
-            d = devices.setdefault((src, gid), {"gpu": gid, "source": src,
-                                                "name": s["metric"].get("modelName") or f"GPU {gid}"})
+        for s in conns.prometheus.query(f"max by (gpu, modelName, gpu_source, instance) ({metric})"):
+            identity = device_key(s["metric"])
+            d = devices.setdefault(identity, {"name": s["metric"].get("modelName") or f"GPU {identity[1]}"})
             d[key] = s["value"]
     if not devices:
         return None
-    gids = [g for _src, g in devices]
+    gids = Counter(g for _src, g, _host in devices)
+    duplicates = Counter((src, g) for src, g, _host in devices)
+    device_ids = {}
     out = []
-    for (src, gid) in sorted(devices):
-        d = devices[(src, gid)]
-        used = float(d.get("fb_used") or 0) / 1024.0
-        free = float(d.get("fb_free") or 0) / 1024.0
-        dev_id = f"gpu{gid}" if gids.count(gid) == 1 else f"gpu{gid}-{src}"
-        out.append({"id": dev_id, "name": d["name"], "util_pct": round(float(d.get("util_pct") or 0), 1),
-                    "temp_c": round(float(d.get("temp_c") or 0), 1), "power_w": round(float(d.get("power_w") or 0), 1),
-                    "mem_used_gb": round(used, 1), "mem_total_gb": round(used + free, 1), "sensitive_sessions": 0,
+    for (src, gid, host), d in sorted(devices.items()):
+        dev_id = f"gpu{gid}" if gids[gid] == 1 else f"gpu{gid}-{src}"
+        if duplicates[src, gid] > 1:
+            # Disambiguate exporters without putting hostnames or IPs in the snapshot.
+            dev_id += "-" + hashlib.sha256(host.encode()).hexdigest()[:12]
+        device_ids[src, gid, host] = dev_id
+        used = d["fb_used"] / 1024.0 if "fb_used" in d else None
+        total = used + d["fb_free"] / 1024.0 if used is not None and "fb_free" in d else None
+        out.append({"id": dev_id, "name": d["name"], "util_pct": reading(d.get("util_pct")),
+                    "temp_c": reading(d.get("temp_c")), "power_w": reading(d.get("power_w")),
+                    "mem_used_gb": reading(used), "mem_total_gb": reading(total), "sensitive_sessions": 0,
                     "telemetry": "sim" if src == "sim" else "dcgm"})
     series = []
-    start = now - dt.timedelta(hours=23)
-    util = conns.prometheus.query_range(f"avg by (gpu) ({DCGM['util_pct']})", start, now, 3600)
-    power = conns.prometheus.query_range(f"avg by (gpu) ({DCGM['power_w']})", start, now, 3600)
-    pmap = {(str(s["metric"].get("gpu", "0")), ts): v for s in power for ts, v in s["values"]}
+    # Keep 24 hourly samples even when the factory's clock changes for daylight saving.
+    start = now.astimezone(dt.timezone.utc) - dt.timedelta(hours=23)
+    util = conns.prometheus.query_range(f"avg by (gpu, gpu_source, instance) ({DCGM['util_pct']})", start, now, 3600)
+    power = conns.prometheus.query_range(f"avg by (gpu, gpu_source, instance) ({DCGM['power_w']})", start, now, 3600)
+    pmap = {(device_key(s["metric"]), ts): v for s in power for ts, v in s["values"]}
     for s in util:
-        gid = str(s["metric"].get("gpu", "0"))
+        identity = device_key(s["metric"])
+        if identity not in device_ids:  # A previous exporter may have used the same GPU number.
+            continue
         for ts, v in s["values"]:
             t = dt.datetime.fromtimestamp(ts, tz=now.tzinfo).replace(microsecond=0).isoformat()
-            series.append({"t": t, "device": f"gpu{gid}", "util_pct": round(v, 1),
-                           "power_w": round(pmap.get((gid, ts), 0.0), 1)})
-    source = "sim" if all(src == "sim" for src, _g in devices) else "dcgm"
+            series.append({"t": t, "device": device_ids[identity], "util_pct": round(v, 1),
+                           "power_w": reading(pmap.get((identity, ts)))})
+    source = "sim" if all(src == "sim" for src, _g, _host in devices) else "dcgm"
     return {"devices": out, "series": series, "source": source}
 
 
@@ -158,7 +172,8 @@ def collect_live(conns: Connectors, sources: dict[str, bool], *, today: dt.date,
     if sources.get("langfuse"):
         tasks["agent_samples"] = lambda: conns.langfuse.agent_samples(now - dt.timedelta(hours=1)) or None
     if sources.get("qdrant"):
-        tasks["qdrant_collections"] = conns.qdrant.collections
+        # Orphan detection needs names only. Avoid one extra HTTP request per collection.
+        tasks["qdrant_collections"] = lambda: conns.qdrant.collections(details=False)
     if sources.get("grafana"):
         tasks["grafana_dashboards"] = conns.grafana.dashboards
     if sources.get("litellm"):
