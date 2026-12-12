@@ -12,7 +12,7 @@ dépôt propose une démo dans le navigateur et une pile auto-hébergée pour le
 
 **[L’ERP ne répond plus. Faut-il réessayer ?](https://alebgl77.github.io/ai-factory/docs/validation-agent.html)** Décidez à trois étapes clés et récupérez les tests Gherkin pour votre connecteur.
 
-<img src="dashboard/docs/media/ai-factory-cover.fr.jpg" width="1200" alt="AI Factory. Le poste de pilotage de l’IA. Un centre d’opérations en vue isométrique relie agents, décisions et modèles.">
+<a href="https://alebgl77.github.io/ai-factory/docs/validation-agent.html"><img src="dashboard/docs/identity/cover.jpg" width="1280" alt="AI Factory. L’ERP ne répond plus. Faut-il réessayer ? Trois décisions pour un seul brouillon de commande."></a>
 
 | Explorer la démo publique | À essayer |
 |---|---|
