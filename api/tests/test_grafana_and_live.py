@@ -275,6 +275,26 @@ def test_mixed_mode_with_live_sources(make_client, token_file):
     assert lf and all(x.headers["authorization"].startswith("Basic ") for x in lf)
 
 
+def test_snapshot_lists_qdrant_once_and_keeps_orphan_alerts(make_client):
+    paths = []
+    names = {f"unused-{i:02d}" for i in range(50)}
+
+    def qdrant(request):
+        paths.append(request.url.path)
+        if request.url.path == "/readyz":
+            return httpx.Response(200, text="ok")
+        if request.url.path == "/collections":
+            return httpx.Response(200, json={"result": {"collections": [{"name": n} for n in sorted(names)]}})
+        return httpx.Response(404)
+
+    client = make_client(transport=httpx.MockTransport(qdrant), demo_mode="auto", qdrant_url="http://qdrant:6333")
+    response = client.get("/api/v1/snapshot")
+    assert response.status_code == 200
+    alerts = response.json()["costs"]["alerts"]
+    assert {a["index"] for a in alerts if a["rule"] == "orphan_index"} == names
+    assert paths == ["/readyz", "/collections"]
+
+
 def test_gpu_sim_label_reported_as_sim(make_client, token_file):
     class SimRecorder(Recorder):
         @staticmethod

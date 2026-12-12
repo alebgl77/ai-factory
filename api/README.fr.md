@@ -53,7 +53,7 @@ Documentation OpenAPI : `http://localhost:8000/api/v1/docs`.
 
 ## Points d'accès
 
-`/api/v1/health`, `/snapshot`, `/registry[/{id}]`, `POST /registry/{id}/model-version`,
+`/api/v1/health`, `/api/v1/ready`, `/snapshot`, `/registry[/{id}]`, `POST /registry/{id}/model-version`,
 `POST /registry/{id}/assessment`, `/costs?days=30&mode=showback|chargeback`, `/pipeline`,
 `/dataloop`, `/placement`, `POST /placement/decide`, `/agentops`, `/catalog`, `/skills`, `/gpu`,
 `/grafana/dashboards`, `/grafana/metric/{nom}`, `GET|PUT /spaces/state`, `/audit`,
@@ -114,7 +114,8 @@ chaîne d'audit rompue ou indisponible ; `warnings` liste les codes en cause).
 | `none` (défaut, démo) | Personne n'est authentifié. Chaque requête agit avec le rôle `admin` ; les en-têtes d'identité sont **ignorés** quelle que soit leur origine. La santé et `meta.security` indiquent `status: demo`, avertissement `auth_disabled`. |
 | `proxy` | Un proxy SSO placé devant l'API (oauth2-proxy ou équivalent) authentifie l'utilisateur et transmet `X-Forwarded-User`, `X-Forwarded-Email` et `X-Forwarded-Groups` (une seule valeur séparée par des virgules, comme l'envoie oauth2-proxy). L'API ne les lit **que** si le pair TCP figure dans `FACTORY_TRUSTED_PROXIES`. Toute autre requête vers `/api/*` est refusée en 401 avant la lecture de son corps, chemins inconnus compris (refus par défaut). Les en-têtes d'identité dupliqués, trop longs ou porteurs de caractères de contrôle sont refusés. |
 
-`/api/v1/health` reste public (sonde de vivacité ; il ne porte ni identité ni secret). `/metrics`
+Le conteneur vérifie sa disponibilité locale via `/api/v1/ready`. Utilisez `/api/v1/health` pour le
+diagnostic des sources et de la posture de sécurité. Ces deux routes sont publiques dans l’API. `/metrics`
 n'est pas routé par le proxy de bordure. Une erreur de configuration échoue en mode fermé : un mode
 inconnu est traité comme `proxy`, un CIDR invalide ou universel est écarté, un groupe associé à un
 rôle inconnu est ignoré, et chaque cas est signalé dans `security.warnings`.

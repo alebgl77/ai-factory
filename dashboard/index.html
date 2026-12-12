@@ -3599,7 +3599,7 @@ function updateScene(sn, force = false) {
   }
   if (RACK) { // local GPU telemetry (DCGM through Prometheus/Grafana, or the simulator) drives the 3D rack
     const dev = SNAP?.gpu?.devices?.[0] || null;
-    RACK.dev = dev; RACK.source = SNAP?.gpu?.source || 'sim';
+    RACK.dev = dev; RACK.source = dev?.telemetry || SNAP?.gpu?.source || 'sim';
     RACK.sensitive = ['B1', 'B2'].filter(id => { const x = sn.res[id]; return x.state === 'busy' && UC[x.booking.ucId]?.sensitive; }).length;
     RACK.util = dev && Number.isFinite(dev.util_pct) ? dev.util_pct : (RACK.sensitive ? 55 : 3);
     RACK.hot = !!(dev && dev.temp_c >= 83);
@@ -4065,7 +4065,7 @@ const PSTATUS_FR = { passed: 'OK', failed: 'Échec', blocked: 'Bloqué', running
 const SIGNAL_FR = { retrieval_hit_rate: 'Taux de récupération en baisse', query_drift: 'Dérive des requêtes', corpus_freshness: 'Corpus obsolète', eval_failure_cluster: 'Cluster d’échecs d’évaluation', cost_drift: 'Dérive des coûts', latency_drift: 'Dérive de latence' };
 const ACTION_FR = { reindex: 'Réindexation', update_eval_set: 'Mise à jour du jeu d’évaluation', change_routing: 'Changement de routage', human_review: 'Revue humaine' };
 // GPU label: telemetry from sim/gpu-sim is flagged as simulated, whatever model name it reports
-const gpuName = d => `${d?.name || d?.id || 'GPU'}${SNAP?.gpu?.source === 'sim' && !/simul/i.test(d?.name || '') ? ui(' (simulated)', ' (simulé)') : ''}`;
+const gpuName = d => `${d?.name || d?.id || 'GPU'}${(d?.telemetry ?? SNAP?.gpu?.source) === 'sim' && !/simul/i.test(d?.name || '') ? ui(' (simulated)', ' (simulé)') : ''}`;
 const PLACEMENT_TARGETS = { cloud: ['Cloud', 'Cloud'], vps: ['VPS', 'VPS'], local: ['Local GPU', 'GPU local'], queued: ['Wait recommended', 'Attente recommandée'] };
 const localizedLabel = (labels, key, fallback = key) => Object.hasOwn(labels, key) ? ui(...labels[key]) : fallback;
 // Small unit costs (per request, per 1k tokens, per task) need significant digits, not cents
@@ -4972,13 +4972,29 @@ function secDataloop() {
   return `<section class="csec"><div class="cbanner">Réentraînement : <b>${d.retraining === 'disabled' || SNAP?.meta?.fine_tuning === false ? 'désactivé' : esc(d.retraining)}</b> — ${mode}</div>
     <h3>Événements de dérive <em>${ev.length}</em></h3><div class="ctable-wrap"><table class="ctable"><thead><tr><th>Quand</th><th>Use case</th><th>Signal</th><th>Valeur / seuil</th><th>Action</th><th>Statut</th></tr></thead><tbody>${ev.map(e => `<tr><td>${esc(String(e.at || '').replace('T', ' ').slice(5, 16))}</td><td><b>${ucCode(e.usecase)}</b></td><td>${esc(SIGNAL_FR[e.signal] || e.signal)}${e.detail ? `<small>${esc(e.detail)}</small>` : ''}</td><td>${num(e.value, 2)} / ${num(e.threshold, 2)}</td><td>${chip('act', ACTION_FR[e.action] || e.action)}</td><td>${esc({ done: 'fait', running: 'en cours', proposed: 'proposé' }[e.status] || e.status || '')}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
+function gpuCards(gpu) {
+  if (!gpu?.devices?.length) return '';
+  const cards = gpu.devices.map(d => {
+    const utilization = Number.isFinite(d.util_pct) ? clamp(d.util_pct, 0, 100) : null;
+    const source = d.telemetry ?? gpu.source;
+    return `<div class="ccard gpu-card">
+      <small>${esc(d.id)} · ${esc(source === 'dcgm' ? 'DCGM' : source || '—')}</small>
+      <b>${esc(gpuName(d))}</b>
+      <div>${ui('GPU utilization', 'Utilisation GPU')} · ${utilization === null ? '—' : num(utilization, 1) + ' %'}</div>
+      <div class="cbar" aria-hidden="true"><i style="width:${utilization ?? 0}%"></i></div>
+      <small>${num(d.temp_c)} °C · ${num(d.power_w)} W · ${num(d.mem_used_gb, 1)}/${num(d.mem_total_gb)} ${ui('GB', 'Go')}</small>
+    </div>`;
+  });
+  return `<section class="csec"><h3>${ui('GPU telemetry', 'Télémétrie GPU')}</h3><div class="ccards">${cards.join('')}</div></section>`;
+}
 function secPlacement() {
-  const p = SNAP?.placement || {}, g = SNAP?.gpu?.devices?.[0];
+  const p = SNAP?.placement || {};
   const classes = esc([...SENSITIVE_CLASSES].join(', '));
   const status = { up: ['available', 'disponible'], degraded: ['degraded', 'dégradé'], down: ['unavailable', 'indisponible'] };
   return `<section class="csec"><h3>${ui('Execution targets', 'Cibles d’exécution')}</h3><div class="ccards">${(p.targets || []).map(t => `<div class="ccard tgt-${esc(t.status)}"><b>${esc(localizedLabel(PLACEMENT_TARGETS, t.id, t.label || t.id))}</b>${chip('st-' + t.status, localizedLabel(status, t.status))}
-      <small>${ui('utilization', 'utilisation')} ${num(t.util_pct)} % · ${eurFine(t.eur_per_1k_tokens)}/1k tokens · p95 ${num(t.latency_ms_p95)} ms</small>${t.id === 'local' && g ? `<small>${esc(gpuName(g))} · ${num(g.temp_c)} °C · ${num(g.power_w)} W · ${num(g.mem_used_gb, 1)}/${num(g.mem_total_gb)} ${ui('GB', 'Go')} (${esc(SNAP?.gpu?.source || '')})</small>` : ''}</div>`).join('')}</div>
+      <small>${ui('utilization', 'utilisation')} ${num(t.util_pct)} % · ${eurFine(t.eur_per_1k_tokens)}/1k tokens · p95 ${num(t.latency_ms_p95)} ms</small></div>`).join('')}</div>
     <p class="cnote">${ui(`Direct ${classes} requests require the local GPU and fail if it is unavailable. The planner may recommend waiting and does not enqueue work.`, `Les requêtes directes ${classes} nécessitent le GPU local et échouent s’il est indisponible. Le simulateur peut recommander d’attendre, sans mettre la charge en file.`)}</p></section>
+    ${gpuCards(SNAP?.gpu)}
     <section class="csec"><h3>${ui('Workloads and recommendations', 'Charges et recommandations')}</h3><div class="ctable-wrap"><table class="ctable"><thead><tr><th>${ui('Workload', 'Charge')}</th><th>Use case</th><th>${ui('Data', 'Données')}</th><th>${ui('Target', 'Cible')}</th><th>${ui('Fallback', 'Repli')}</th><th>${ui('Gateway alias', 'Alias passerelle')}</th><th>${ui('Reasons', 'Raisons')}</th></tr></thead><tbody>${(p.workloads || []).map(w => {
       const wait = w.target === 'queued' || w.queued;
       return `<tr><td>${esc(w.id)}</td><td><b>${ucCode(w.usecase)}</b></td><td>${chip(SENSITIVE_CLASSES.has(w.sensitivity) ? 'sens' : 'nsens', w.sensitivity || '—')}</td><td><b${wait ? ' class="warn"' : ''}>${wait ? '⏸ ' : ''}${esc(localizedLabel(PLACEMENT_TARGETS, wait ? 'queued' : w.target))}</b></td><td>${esc((w.fallback || []).map(f => localizedLabel(PLACEMENT_TARGETS, f)).join(' → ') || '—')}</td><td><code>${esc(w.model_alias || '')}</code></td><td><small>${esc((w.reasons || []).join(' · '))}</small></td></tr>`;
