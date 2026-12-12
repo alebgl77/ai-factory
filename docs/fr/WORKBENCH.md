@@ -114,6 +114,56 @@ zéro explicite reste zéro. Le journal mesure des intervalles d’exécution, i
 la présence ou du temps de travail humain. Il collecte les nouveaux événements dans le volume
 d’état local.
 
+## Observatoire des décisions
+
+[Ouvrir l’Observatoire](https://alebgl77.github.io/ai-factory/companion/index.html?lang=fr&view=observatory).
+La démo publique reprend les dossiers de cet onglet et ajoute deux exemples historiques
+fictifs. En déploiement privé, la vue respecte le périmètre du lecteur Workbench.
+Une perte d’accès efface le rapport. Une erreur de l’API ne déclenche aucun repli sur la démo.
+
+1. Sélectionnez **DEMO-104**. Comparez le conseil seul, la validation humaine indépendante
+   et la délégation d’un brouillon ERP sur la même révision. Les trois niveaux partagent
+   la même empreinte de scénario. Passez de **Conditions observées** à **Preuve manquante**
+   ou **Délai de validation dépassé**. Les trois niveaux se bloquent. Le comparateur
+   n’approuve aucune décision et n’écrit rien dans l’ERP.
+2. Filtrez sur **Exceptions seules** et sélectionnez **DEMO-103**. L’accord a été enregistré,
+   mais le résultat de l’opération reste à confirmer. Vérifiez le brouillon avant toute relance.
+3. Affichez **Historique** ou **Preuves** sur **DEMO-102** pour examiner un brouillon exécuté.
+   Filtrez par identifiant, état ou exception avant l’export. Le téléchargement couvre
+   tous les dossiers filtrés, y compris ceux dont le détail n’est pas affiché.
+
+Le simulateur utilise le profil configuré et son lien avec la révision. Seul un brouillon
+autorisé par le profil peut être délégué, sous réserve d’un relais vérifié et d’une identité
+de service indépendante et habilitée. La simulation ne confère aucun droit. Elle conserve
+les blocages, notamment en cas d’exécution en attente ou de dossier clos. Le SDK génère
+les comparaisons de la démo statique. Vérifiez-les à la racine du dépôt avec
+`python scripts/build_demo_policies.py --check`. Les nouvelles conversations fictives
+n’ont pas de comparaison précalculée.
+
+### Interpréter le coût et vérifier les preuves
+
+Le montant du brouillon est une valeur métier. Le coût estimé de l’agent en euros vaut
+`(jetons en entrée × tarif d’entrée + jetons en sortie × tarif de sortie) / 1 000 000`.
+Saisissez vos tarifs. Seule la démo locale démarre avec des exemples à 2,50 € et 10 €
+par million de jetons. L’actualisation réinitialise ces tarifs. En mode `protected_demo`
+avec authentification par proxy, la vue retient uniquement vos consultations d’agents
+Workbench liées au dossier, toutes révisions confondues, parmi les 300 derniers événements
+visibles sur 90 jours calendaires UTC. Le journal peut être incomplet. Sans tarifs ou
+avec des mesures partielles, le coût reste inconnu. Le total porte sur les seuls dossiers
+chiffrables. Il ne remplace pas une facture fournisseur.
+
+Le CSV résume les dossiers. Le JSON ajoute l’historique, les simulations, les hypothèses
+tarifaires et les empreintes SHA-256. Les deux formats excluent les messages, noms,
+motifs et preuves brutes. Les identifiants, montants et empreintes restent des données
+internes. Si Web Crypto est disponible, le JSON contient l’empreinte des octets UTF-8 de
+`JSON.stringify(payload)`. Sinon, `sha256` vaut null. Dans le dossier du fichier téléchargé,
+exécutez cette commande avec Node.js et comparez la valeur affichée avec une empreinte
+conservée séparément. La correspondance ne certifie pas l’identité de l’auteur.
+
+```sh
+node -e "const f=JSON.parse(require('node:fs').readFileSync('ai-factory-decisions.json','utf8')); const h=require('node:crypto').createHash('sha256').update(JSON.stringify(f.payload)).digest('hex'); console.log(h); process.exitCode=Number(h!==f.sha256)"
+```
+
 ## Décisions et conversations
 
 - Les rôles de lecture peuvent consulter les dossiers et l’historique, poser des questions
@@ -154,6 +204,7 @@ Les routes sont relatives à `/api/v1/workbench`. Le navigateur écrit en JSON s
 |---|---|
 | `GET /cases` | Retourne le mode, les capacités de l’utilisateur et les dossiers priorisés avec leur révision et leur empreinte. |
 | `GET /encounters` | Retourne les identifiants, révisions et statuts de 100 dossiers prioritaires au maximum, avec un accès en lecture au Workbench protégé. Ajoutez `?case_id=<id>` pour suivre un dossier même s’il sort de la file prioritaire. |
+| `GET /observatory` | Retourne jusqu’à 100 dossiers visibles par dernier événement, 100 décisions par dossier et les simulations. `limit` accepte de 1 à 100. Vérifiez `truncated`, `history_truncated` et `activity.truncated` avant d’interpréter les totaux. |
 | `POST /events` | Reçoit le sous-ensemble CloudEvents 1.0 pris en charge pour `crm.opportunity.won` depuis `crm-sim`. |
 | `POST /cases/{id}/decisions` | Accepte `approve`, `reject` ou `request_changes` avec révision, empreinte et motif. |
 | `GET /cases/{id}/history` | Retourne le reçu, les décisions visibles selon le rôle et le résumé des avis. |

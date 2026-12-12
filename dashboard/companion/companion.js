@@ -7,6 +7,9 @@
       eyebrow: 'HUMAN OVERSIGHT', title: 'Decision desk',
       intro: 'Review agent proposals, ask questions and record your decisions.',
       queue: 'Decision inbox', chat: 'Agent conversation', cases: 'Cases', refresh: 'Refresh',
+      queueShort: 'Inbox', chatShort: 'Conversation',
+      observatory: 'Observatory', observatoryTitle: 'Decision observatory',
+      observatoryIntro: 'Review decisions, estimate costs and compare policies on the same case.',
       back: 'Back to cases', workspace: 'Workspace',
       proposal: 'Proposed action', evidence: 'Evidence', receipt: 'Execution receipt',
       decision: 'Human decision', rationale: 'Reason for the decision', approve: 'Approve',
@@ -45,6 +48,9 @@
       eyebrow: 'SUPERVISION HUMAINE', title: 'Bureau de décision',
       intro: 'Examinez les propositions des agents, posez vos questions et consignez vos décisions.',
       queue: 'Dossiers à examiner', chat: 'Conversation avec un agent', cases: 'Dossiers', refresh: 'Actualiser',
+      queueShort: 'Dossiers', chatShort: 'Conversation',
+      observatory: 'Observatoire', observatoryTitle: 'Observatoire des décisions',
+      observatoryIntro: 'Examinez les décisions, estimez les coûts et comparez les règles sur un même dossier.',
       back: 'Retour aux dossiers', workspace: 'Espace de travail',
       proposal: 'Action proposée', evidence: 'Éléments de preuve', receipt: 'Reçu d’exécution',
       decision: 'Décision humaine', rationale: 'Motif de la décision', approve: 'Approuver',
@@ -91,7 +97,11 @@
   let capabilities = {};
   let escalationId = null;
   let listRevision = 0;
+  let workspaceEpoch = 0;
   let historyRevision = 0;
+  const observatory = byId('observatory-view');
+  let observatoryRevision = 0;
+  let disposeObservatory;
   let pendingDecisionId = null;
   let busy = false;
   const t = key => copy[lang][key] || key;
@@ -151,7 +161,7 @@
   function openCase(id, fromChat = false) {
     selectCase(id);
     byId('queue-view').dataset.screen = 'detail';
-    if (fromChat) tab(false);
+    if (fromChat) tab('queue');
     if (narrow.matches || fromChat) {
       const title = byId('case-title');
       title.focus({ preventScroll: true });
@@ -166,7 +176,8 @@
     const chatAvailable = ['static', 'demo', 'protected_demo'].includes(mode);
     byId('chat-tab').disabled = !chatAvailable;
     byId('chat-tab').hidden = mode === 'portfolio';
-    if (!chatAvailable && !byId('chat-view').hidden) tab(false);
+    byId('observatory-tab').disabled = mode === 'loading' || mode === 'unavailable';
+    if (!chatAvailable && !byId('chat-view').hidden) tab('queue');
   }
 
   function renderList() {
@@ -212,7 +223,12 @@
     show('feedback-form', mode !== 'portfolio');
     if (!item) showInbox();
     setText('chat-context', item ? `${t('linkedCase')} · ${item.id}` : t('noCase'));
-    if (!item) return;
+    if (!item) {
+      for (const id of ['case-label', 'case-title', 'case-reason', 'case-revision', 'case-status',
+        'case-decision-time', 'action-type', 'action-fields', 'evidence-items', 'receipt-id', 'receipt-time',
+        'approval-expiry']) byId(id).replaceChildren();
+      return;
+    }
     setText('case-label', `${item.id} · ${t(item.kind)}`);
     setText('case-title', item.title);
     setText('case-status', caseStatus(item));
@@ -322,11 +338,58 @@
     }
   }
 
-  function tab(chat) {
-    byId('queue-tab').setAttribute('aria-pressed', String(!chat));
-    byId('chat-tab').setAttribute('aria-pressed', String(chat));
-    show('queue-view', !chat);
-    show('chat-view', chat);
+  function clearObservatory() {
+    ++observatoryRevision;
+    disposeObservatory?.();
+    disposeObservatory = undefined;
+    observatory.replaceChildren();
+  }
+
+  async function loadObservatory() {
+    if (observatory.hidden) return;
+    if (observatory.contains(document.activeElement)) byId('observatory-tab').focus({ preventScroll: true });
+    clearObservatory();
+    const version = observatoryRevision;
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = t('historyLoading');
+    observatory.append(status);
+    try {
+      const data = demo ? demo.observatory() : await request('/observatory');
+      if (version !== observatoryRevision) return;
+      if (data.mode !== mode || data.schema_version !== 1 || !Array.isArray(data.cases)) {
+        throw new Error('incompatible snapshot');
+      }
+      observatory.replaceChildren();
+      disposeObservatory = window.FactoryObservatory.mount(observatory, {
+        data, lang, refresh: () => { if (version === observatoryRevision) void loadObservatory(); }
+      });
+    } catch (error) {
+      if (version !== observatoryRevision) return;
+      if ([401, 403].includes(error.status)) return workspaceUnavailable(error);
+      clearObservatory();
+      status.textContent = t('requestError');
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.textContent = t('refresh');
+      retry.addEventListener('click', loadObservatory, { once: true });
+      observatory.append(status, retry);
+    }
+  }
+
+  function tab(view) {
+    for (const name of ['queue', 'chat', 'observatory']) {
+      byId(`${name}-tab`).setAttribute('aria-pressed', String(name === view));
+      show(`${name}-view`, name === view);
+    }
+    const observing = view === 'observatory';
+    for (const [id, key] of [['page-title', observing ? 'observatoryTitle' : 'title'],
+      ['workspace-intro', observing ? 'observatoryIntro' : 'intro']]) {
+      byId(id).dataset.i18n = key;
+      setText(id, t(key));
+    }
+    if (observing) void loadObservatory();
+    else clearObservatory();
   }
 
   async function request(path, payload) {
@@ -350,8 +413,33 @@
       error.status === 401 || error.status === 403 ? 'blocked' : 'requestError', true, caseId);
   }
 
+  function workspaceUnavailable(error) {
+    ++listRevision;
+    ++workspaceEpoch;
+    const lostFocus = ['chat-view', 'case-detail', 'observatory-view', 'observatory-tab']
+      .some(id => byId(id).contains(document.activeElement));
+    mode = 'unavailable';
+    cases = [];
+    pendingDecisionId = null;
+    capabilities = {};
+    byId('messages').replaceChildren();
+    show('chat-empty', true);
+    byId('message').value = '';
+    escalationId = null;
+    show('escalation', false);
+    displayNotice('workspace-notice');
+    displayNotice('chat-notice');
+    selectCase(null);
+    tab('queue');
+    displayConnection();
+    setRefreshing(false);
+    if (lostFocus) focusSelectedCase();
+    reportError(error, 'inbox-notice');
+  }
+
   async function loadCases(fromEntry = false) {
     const version = ++listRevision;
+    if (!observatory.hidden) clearObservatory();
     setRefreshing(true);
     try {
       const result = demo ? demo.cases(lang) : await request(`/cases?lang=${lang}`);
@@ -391,22 +479,12 @@
       const lostDetail = previous && !next && byId('case-detail').contains(document.activeElement);
       selectCase(current()?.id ?? cases[0]?.id ?? null);
       if (previous && !next) showInbox(lostDetail);
+      if (fromEntry && query.getAll('view').length === 1 && query.get('view') === 'observatory') {
+        tab('observatory');
+      } else if (!observatory.hidden) void loadObservatory();
     } catch (error) {
       if (version !== listRevision) return;
-      mode = 'unavailable';
-      cases = [];
-      pendingDecisionId = null;
-      capabilities = {};
-      byId('messages').replaceChildren();
-      show('chat-empty', true);
-      byId('message').value = '';
-      escalationId = null;
-      show('escalation', false);
-      const lostFocus = ['chat-view', 'case-detail'].some(id => byId(id).contains(document.activeElement));
-      selectCase(null);
-      if (!byId('chat-view').hidden) tab(false);
-      if (lostFocus) focusSelectedCase();
-      reportError(error, 'inbox-notice');
+      workspaceUnavailable(error);
     } finally {
       if (version === listRevision) {
         setRefreshing(false);
@@ -447,11 +525,14 @@
     busy = true;
     event.submitter?.setAttribute('aria-busy', 'true');
     const caseId = selectedId;
+    const epoch = workspaceEpoch;
+    const stillAuthorized = () => epoch === workspaceEpoch;
     displayNotice(noticeId);
     displayNotice('workspace-notice');
     try {
-      await perform(event.submitter?.value);
+      await perform(event.submitter?.value, stillAuthorized);
     } catch (error) {
+      if (!stillAuthorized()) return;
       const originVisible = (noticeId === 'chat-notice' || selectedId === caseId) && byId(noticeId).getClientRects().length;
       reportError(error, originVisible ? noticeId : 'workspace-notice', originVisible ? '' : caseId);
       if ([401, 403, 409].includes(error.status)) await loadCases();
@@ -484,8 +565,11 @@
     if (byId('history-panel').hidden) void loadHistory();
     else closeHistory();
   });
-  byId('queue-tab').addEventListener('click', () => tab(false));
-  byId('chat-tab').addEventListener('click', () => tab(true));
+  for (const view of ['queue', 'chat', 'observatory']) {
+    byId(`${view}-tab`).addEventListener('click', () => tab(view));
+  }
+  window.addEventListener('pagehide', clearObservatory);
+  window.addEventListener('pageshow', event => { if (event.persisted && !observatory.hidden) void loadCases(); });
   byId('language').addEventListener('change', event => {
     lang = event.target.value === 'fr' ? 'fr' : 'en';
     translate();
@@ -514,25 +598,26 @@
     cases = cases.map(record => record.id === item.id ? next : record);
     renderList();
     displayCase();
+    if (!observatory.hidden) void loadObservatory();
     if (sameCase) {
       displayNotice('decision-notice', 'recorded');
       if (focusedForm && byId('decision-form').hidden) byId('decision-notice').focus();
       if (!byId('history-panel').hidden) void loadHistory();
     }
   }));
-  byId('feedback-form').addEventListener('submit', event => submit(event, 'feedback-notice', async rating => {
+  byId('feedback-form').addEventListener('submit', event => submit(event, 'feedback-notice', async (rating, stillAuthorized) => {
     const item = current();
     if (!item || !['helpful', 'needs_work'].includes(rating)) return;
     const input = { rating, comment: byId('feedback-comment').value.trim() };
     if (demo) demo.feedback(item.id, input);
     else await request(`/cases/${encodeURIComponent(item.id)}/feedback`, input);
-    if (current()?.id === item.id) {
+    if (stillAuthorized() && current()?.id === item.id) {
       byId('feedback-comment').value = '';
       displayNotice('feedback-notice', 'feedbackRecorded');
       if (!byId('history-panel').hidden) void loadHistory();
     }
   }));
-  byId('chat-form').addEventListener('submit', event => submit(event, 'chat-notice', async () => {
+  byId('chat-form').addEventListener('submit', event => submit(event, 'chat-notice', async (_, stillAuthorized) => {
     const field = byId('message');
     const message = field.value.trim();
     if (!message) return displayNotice('chat-notice', 'messageRequired', true);
@@ -540,12 +625,14 @@
     const input = { agent, message };
     if (current()) input.case_id = current().id;
     const response = demo ? demo.chat(input, lang) : await request(`/chat?lang=${lang}`, input);
+    if (!stillAuthorized()) return;
     if (field.value.trim() === message) field.value = '';
     appendMessage('user', message);
     appendMessage(agent, response.answer, response.source);
     escalationId = response.escalated && response.case_id ? response.case_id : null;
     show('escalation', Boolean(escalationId));
     if (escalationId) await loadCases();
+    else if (!observatory.hidden) void loadObservatory();
   }));
   byId('escalation').addEventListener('click', () => {
     if (!cases.some(item => item.id === escalationId)) return;
