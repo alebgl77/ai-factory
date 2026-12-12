@@ -105,21 +105,19 @@ Ouvrez l’**Observatoire des usages IA** depuis la carte ou l’onglet Usine. L
 Le chart Helm permet de lancer une démo Kubernetes locale ou un pilote privé avec SSO et
 services gérés par l'exploitant. [Installer sur Kubernetes](docs/fr/KUBERNETES.md) · [Exploiter Kubernetes](docs/fr/KUBERNETES_OPERATIONS.md) · [Déployer avec Compose](docs/DEPLOYMENT.md)
 
-Prérequis : Docker 24+ avec Compose v2, 4 vCPU, 8 Go de RAM libres, ports 80 et 443 disponibles.
+Prévoyez Docker 24+ avec Compose v2, Python 3, 4 vCPU, 8 Go de RAM libres et les ports 80 et 443 disponibles.
 
 ```bash
 git clone --recurse-submodules https://github.com/alebgl77/ai-factory.git
 cd ai-factory
-cp .env.example .env
-# Remplacer chaque valeur « change-me » par un secret propre à chaque variable, par exemple :
-#   for v in $(grep -o '^[A-Z_]*=.*change-me[^ ]*' .env | cut -d= -f1); do
-#     sed -i "s|^$v=.*|$v=sk-$(openssl rand -hex 24)|" .env; done
-# (LITELLM_MASTER_KEY doit commencer par « sk- » ; garder LITELLM_SALT_KEY stable ensuite.)
+python3 scripts/init_demo_env.py
 docker compose --profile sim up -d --build
 ./scripts/smoke_stack.sh --no-up  # vérifie santé, routage LLM, métriques, dashboards, traces, logs
 ```
 
-Puis ouvrir :
+Le script prépare `.env` pour une nouvelle démo et préserve tout fichier existant. Si la pile a déjà servi, conservez ses clés avec les volumes. Pour un pilote privé, suivez le [guide de déploiement](docs/DEPLOYMENT.md).
+
+Ouvrez ensuite les services locaux.
 
 | URL (local) | Service |
 |---|---|
@@ -293,14 +291,17 @@ s'optimise et s'assemble avec `scripts/build_assets.py` : [docs/fr/ASSETS.md](do
 ## Tests et vérifications
 
 ```bash
-python -m venv .venv && . .venv/bin/activate && pip install -r api/requirements-dev.txt
+python -m venv .venv && . .venv/bin/activate
+pip install --require-hashes -r api/requirements-dev.txt -r api/requirements-mcp.txt
 (cd api && python -m pytest -q)           # moteurs (risque, coûts, pipeline, placement…), i18n et API
 python scripts/validate_config.py         # cohérence de config/
 python scripts/build_snapshot.py --check  # snapshots embarqués EN et FR à jour
 python scripts/check_licenses.py          # compatibilité des licences (dépendances, images, sous-modules)
 pip install -r scripts/requirements-assets.txt && python -m pytest -q tests/assets   # pipeline du pack visuel
 ./scripts/scan_secrets.sh .               # gitleaks
-npm i --no-save playwright three@0.186.1 && THREE_VENDOR_DIR=node_modules/three node tests/e2e/run.mjs   # e2e du dashboard hors ligne
+npm ci --prefix tests/e2e --ignore-scripts --no-audit --no-fund
+tests/e2e/node_modules/.bin/playwright install chromium
+THREE_VENDOR_DIR=tests/e2e/node_modules/three node tests/e2e/run.mjs
 E2E_BASE_URL=http://localhost node tests/e2e/run.mjs                 # e2e sur la stack déployée
 ```
 

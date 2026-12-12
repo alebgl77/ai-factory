@@ -16,13 +16,16 @@ people, customers, credentials or proprietary data.
 ## Development
 
 ```bash
-cp .env.example .env
+python3 scripts/init_demo_env.py
 docker compose --profile sim up -d --build        # full stack, no API key needed
-python -m venv .venv && . .venv/bin/activate && pip install -r api/requirements-dev.txt
+python -m venv .venv && . .venv/bin/activate
+pip install --require-hashes -r api/requirements-dev.txt -r api/requirements-mcp.txt
 (cd api && python -m pytest -q)                   # API engines and endpoints
 python scripts/validate_config.py                 # config consistency
 python scripts/build_snapshot.py --check          # embedded offline snapshot is up to date
-npm i --no-save playwright three@0.186.1 && THREE_VENDOR_DIR=node_modules/three node tests/e2e/run.mjs
+npm ci --prefix tests/e2e --ignore-scripts --no-audit --no-fund
+tests/e2e/node_modules/.bin/playwright install chromium
+THREE_VENDOR_DIR=tests/e2e/node_modules/three node tests/e2e/run.mjs
 python scripts/check_licenses.py && scripts/scan_secrets.sh .
 ```
 

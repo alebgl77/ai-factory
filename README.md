@@ -103,21 +103,19 @@ Open the **AI Usage Observatory** on the map or in the Factory tab. The protecte
 
 ### Local quick start (no key at all)
 
-Requirements: Docker 24+ with Compose v2, 4 vCPUs, 8 GB of free RAM, ports 80 and 443 available.
+Use Docker 24+ with Compose v2, Python 3, 4 vCPUs, 8 GB of free RAM and ports 80 and 443 available.
 
 ```bash
 git clone --recurse-submodules https://github.com/alebgl77/ai-factory.git
 cd ai-factory
-cp .env.example .env
-# Replace every "change-me" value with a secret of its own, for example:
-#   for v in $(grep -o '^[A-Z_]*=.*change-me[^ ]*' .env | cut -d= -f1); do
-#     sed -i "s|^$v=.*|$v=sk-$(openssl rand -hex 24)|" .env; done
-# (LITELLM_MASTER_KEY must start with "sk-"; keep LITELLM_SALT_KEY stable afterwards.)
+python3 scripts/init_demo_env.py
 docker compose --profile sim up -d --build
 ./scripts/smoke_stack.sh --no-up  # checks health, LLM routing, metrics, dashboards, traces, logs
 ```
 
-Then open:
+The script prepares `.env` for a fresh demo and preserves any existing file. Keep its keys with the volumes after first use. For a private pilot, follow the [deployment guide](docs/DEPLOYMENT.en.md).
+
+Open the local services below.
 
 | URL (local) | Service |
 |---|---|
@@ -293,14 +291,17 @@ in ChatGPT from ready-to-paste prompts, then optimized and bundled by
 ## Tests and checks
 
 ```bash
-python -m venv .venv && . .venv/bin/activate && pip install -r api/requirements-dev.txt
+python -m venv .venv && . .venv/bin/activate
+pip install --require-hashes -r api/requirements-dev.txt -r api/requirements-mcp.txt
 (cd api && python -m pytest -q)           # engines (risk, costs, pipeline, placement…), i18n and API
 python scripts/validate_config.py         # consistency of config/
 python scripts/build_snapshot.py --check  # embedded EN and FR snapshots are up to date
 python scripts/check_licenses.py          # license compatibility (dependencies, images, submodules)
 pip install -r scripts/requirements-assets.txt && python -m pytest -q tests/assets   # visual pack pipeline
 ./scripts/scan_secrets.sh .               # gitleaks
-npm i --no-save playwright three@0.186.1 && THREE_VENDOR_DIR=node_modules/three node tests/e2e/run.mjs   # offline dashboard e2e
+npm ci --prefix tests/e2e --ignore-scripts --no-audit --no-fund
+tests/e2e/node_modules/.bin/playwright install chromium
+THREE_VENDOR_DIR=tests/e2e/node_modules/three node tests/e2e/run.mjs
 E2E_BASE_URL=http://localhost node tests/e2e/run.mjs                 # e2e against the deployed stack
 ```
 

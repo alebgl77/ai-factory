@@ -88,8 +88,11 @@ ko()   { FAIL=$((FAIL + 1)); RESULTS+=("FAIL  $1${2:+ — $2}"); printf '  \033[
 step() { printf '\n== %s\n' "$1"; }
 
 if [ "$VERIFY_LANGFUSE_V4" != 1 ] && [ ! -f .env ]; then
-  echo "No .env: copying .env.example (placeholders, demo only)."
-  cp .env.example .env
+  if [ "$DO_UP" != 1 ]; then
+    echo "Restore the running stack's original .env before using --no-up." >&2
+    exit 2
+  fi
+  python3 scripts/init_demo_env.py || exit 2
 fi
 
 # Resolved configuration (interpolated by docker compose, so .env quoting rules apply).
