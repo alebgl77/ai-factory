@@ -522,8 +522,13 @@ Requests carry `metadata.usecase` (and `metadata.agent`) for cost attribution.
   `factory_llm_sensitive_reroutes_total{from_model,usecase}`; `factory_llm_latency_seconds` carries
   `deployment`. GPU series carry `gpu_source` = `sim` | `dcgm` | `dcgm-remote`; gpu-sim exports
   `factory_gpu_sim_source_up`. For live devices, each `gpu.series[].device` matches a `gpu.devices[].id`.
-  The API groups by `(gpu_source, gpu)` and appends the source to the ID when GPU numbers collide.
-  The `telemetry` field on a live device identifies simulated data even in mixed fleets.
+  The snapshot groups by `(gpu_source, gpu, instance)`. Repeated GPU numbers get a source suffix.
+  If several exporters share that source and number, the ID also includes a short digest of the
+  instance. IDs join devices to samples within a snapshot. Missing instantaneous readings and
+  missing historical power are `null`. A reported zero remains numeric.
+  The `telemetry` field on a live device identifies simulated data even in mixed fleets. Real
+  devices take precedence for placement and idle alerts. Simulated readings alone can inform
+  these calculations only when demo data is allowed.
 - Dashboard: visit mode (first-person walk, `window.__twin.pov` test hook) and the optional visual
   pack `dashboard/assets/assets.js` (`window.__AF_ASSETS`, see `docs/ASSETS.md`).
 - Gateway guardrails (compose/litellm/factory_callbacks.py): `factory_llm_guardrail_events_total{type,action,usecase}`

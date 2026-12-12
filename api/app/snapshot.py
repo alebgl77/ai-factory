@@ -31,6 +31,13 @@ SNAPSHOT_KEYS = ("meta", "factory", "profiles", "registry", "costs", "pipeline",
 LIVE_CAPABLE = ("costs", "agentops", "gpu", "placement", "grafana")
 
 
+def _operating_devices(gpu: dict[str, Any], demo_allowed: bool) -> list[dict[str, Any]]:
+    """Keep simulated devices visible, but never mix their readings into real decisions."""
+    devices = gpu.get("devices") or []
+    real = [d for d in devices if d.get("telemetry", gpu.get("source")) != "sim"]
+    return real or (devices if demo_allowed else [])
+
+
 def _targets(demo: dict[str, Any] | None, live: dict[str, Any], sources: dict[str, bool],
              demo_allowed: bool, lang: str = DEFAULT_LANG) -> tuple[list[dict[str, Any]], str]:
     if demo_allowed and demo:
@@ -56,14 +63,14 @@ def _targets(demo: dict[str, Any] | None, live: dict[str, Any], sources: dict[st
                 t["latency_ms_p95"] = dep["latency_ms_p95"]
             t["error_ratio"] = dep.get("error_ratio")
             touched = True
-    gpu = live.get("gpu")
-    if gpu and gpu.get("devices"):
-        utils = [float(d.get("util_pct") or 0) for d in gpu["devices"]]
+    devices = _operating_devices(live.get("gpu") or {}, demo_allowed)
+    if devices:
+        utils = [float(d["util_pct"]) for d in devices if d.get("util_pct") is not None]
         for t in targets:
             if t["id"] == "local":
-                if not (live.get("targets") or {}).get("local"):
+                if utils and not (live.get("targets") or {}).get("local"):
                     t["status"] = "up"
-                t["util_pct"] = round(sum(utils) / len(utils))
+                t["util_pct"] = round(sum(utils) / len(utils)) if utils else None
         touched = True
     if touched:
         origin = "mixed" if origin == "demo" else "live"
@@ -127,8 +134,10 @@ def assemble_snapshot(cfg: dict[str, Any], usecases: list[dict[str, Any]], demo:
         usage, sections["costs"] = demo["usage"], "demo"
     else:
         usage, sections["costs"] = [], "none"
+    operating_ids = {d["id"] for d in _operating_devices(gpu_in, demo_allowed)}
+    operating_series = [p for p in gpu_in.get("series") or [] if p.get("device") in operating_ids]
     costs = compute_costs(usage, usecases, fcfg, models, days=days, today=today, mode=cost_mode,
-                          gpu_series=gpu_in.get("series"), indexes=indexes, lang=lang)
+                          gpu_series=operating_series, indexes=indexes, lang=lang)
 
     # Pipeline: runs are evaluated against the *effective* registry (overlay included).
     effective_versions = {str(u.get("id")): (u.get("model") or {}).get("version") for u in usecases}
@@ -172,7 +181,7 @@ def assemble_snapshot(cfg: dict[str, Any], usecases: list[dict[str, Any]], demo:
         local_sensitive = sum(1 for w in placement["workloads"] if w["target"] == "local"
                               and w.get("sensitivity") in (policy.get("sensitive_classes") or []))
         for d in devices:
-            d["sensitive_sessions"] = local_sensitive
+            d["sensitive_sessions"] = local_sensitive if d["id"] in operating_ids else 0
     gpu = {"source": gpu_source, "available": bool(devices),
            "devices": devices, "series": copy.deepcopy(gpu_in.get("series") or [])}
 

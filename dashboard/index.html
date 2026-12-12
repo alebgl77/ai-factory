@@ -3398,7 +3398,7 @@ function povHintHtml(t) {
     const e = Store.emp(t.id), b = snap.res[t.res]?.booking;
     return `<b>${esc(e?.name || '')}</b> · ${esc(e?.role || '')}${b?.ucId && UC[b.ucId] ? ` · ${esc(UC[b.ucId].code)}` : ''} — ${k}voir son poste`;
   }
-  if (t.kind === 'rack') { const d = RACK?.dev; return `<b>Rack GPU local</b>${d ? ` · ${Math.round(d.util_pct)} % · ${Math.round(d.temp_c)} °C` : ''} — ${k}placement hybride`; }
+  if (t.kind === 'rack') { const d = RACK?.dev; return `<b>Rack GPU local</b>${d ? ` · ${num(d.util_pct)} % · ${num(d.temp_c)} °C` : ''} — ${k}placement hybride`; }
   if (t.kind === 'console') return `<b>${esc(consoleTitle(t.id))}</b> — ${k}${ui('open console', 'ouvrir la console')}`;
   if (t.kind === 'board') return `<b>Board portefeuille</b> — ${k}ouvrir le Pilotage`;
   if (t.kind === 'locker') { const e = Store.employees.find(x => x.locker === t.id); return `<b>Casier ${pad(t.id)}</b>${e ? ` · ${esc(e.name)}` : ''} — ${k}afficher`; }
@@ -4069,10 +4069,10 @@ const gpuName = d => `${d?.name || d?.id || 'GPU'}${(d?.telemetry ?? SNAP?.gpu?.
 const PLACEMENT_TARGETS = { cloud: ['Cloud', 'Cloud'], vps: ['VPS', 'VPS'], local: ['Local GPU', 'GPU local'], queued: ['Wait recommended', 'Attente recommandée'] };
 const localizedLabel = (labels, key, fallback = key) => Object.hasOwn(labels, key) ? ui(...labels[key]) : fallback;
 // Small unit costs (per request, per 1k tokens, per task) need significant digits, not cents
-const eurFine = v => Number.isFinite(+v) ? (+v === 0 || Math.abs(+v) >= 1 ? eur(v) : (+v).toLocaleString(locale(), { style: 'currency', currency: SNAP?.factory?.currency || 'EUR', maximumSignificantDigits: 2 })) : '—';
+const eurFine = v => v != null && Number.isFinite(+v) ? (+v === 0 || Math.abs(+v) >= 1 ? eur(v) : (+v).toLocaleString(locale(), { style: 'currency', currency: SNAP?.factory?.currency || 'EUR', maximumSignificantDigits: 2 })) : '—';
 const compact = v => Number.isFinite(+v) ? (+v).toLocaleString(locale(), { notation: 'compact', maximumSignificantDigits: 3 }) : '—';
 const eur = v => Number.isFinite(+v) ? (+v).toLocaleString(locale(), { style: 'currency', currency: SNAP?.factory?.currency || 'EUR', maximumFractionDigits: +v < 100 ? 2 : 0 }) : '—';
-const num = (v, d = 0) => Number.isFinite(+v) ? (+v).toLocaleString(locale(), { maximumFractionDigits: d }) : '—';
+const num = (v, d = 0) => v != null && Number.isFinite(+v) ? (+v).toLocaleString(locale(), { maximumFractionDigits: d }) : '—';
 const pctS = v => Number.isFinite(+v) ? Math.round(+v * 100) + ' %' : '—';
 const ucCode = id => esc(UC[id]?.code || id || '—');
 const personName = id => Store.emp(id)?.name || id || '—';
