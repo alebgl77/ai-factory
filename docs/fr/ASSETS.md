@@ -11,6 +11,22 @@ Le tableau de bord intègre sept matériaux et des portraits à une et quatre vu
 profils fictifs de démonstration. Le sol de l’Observatoire est en terrazzo. Les [empreintes des
 sources et la procédure de reconstruction](../../dashboard/assets/PROVENANCE.md) sont disponibles.
 
+## Chargement des détails 3D
+
+La scène s’affiche en premier. Si le navigateur signale le mode économie de données
+(`saveData` ou `prefers-reduced-data`), les trois scripts facultatifs restent en attente.
+Pour les charger, ouvrez **?** puis **Charger les détails 3D pour cette visite**.
+Le choix expire au rechargement. Avec les douze profils de démo, cela permet d’éviter
+jusqu’à 2 961 060 octets de scripts avant compression. Three.js, le tableau de bord
+et l’image d’accueil restent chargés.
+
+Sinon, le chargement démarre dès que le navigateur est disponible. La file commune
+décode une image à la fois sur les écrans de 860 px ou moins et les appareils à pointeur
+principal peu précis, et jusqu’à trois ailleurs. Elle inclut la construction des portraits
+et donne la priorité au profil sélectionné. Les vues API ignorent les vignettes fictives.
+Les tests navigateur contrôlent les requêtes, les décodages simultanés et le comportement
+en cas de portrait corrompu.
+
 ## Mode opératoire (≈ 30 min)
 
 1. Ouvrir **une seule conversation** ChatGPT et y coller d'abord le message de cadrage

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # OpenAI-compatible mock LLM (cloud / vps / local profiles) for the key-less demo.
 # Base image pinned by digest (multi-arch index); the tag stays for Dependabot, which updates both.
-FROM python:3.12.16-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b
+FROM python:3.12.16-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 # Apply fixed Debian security packages to the pinned Trixie base.
 RUN apt-get update \
