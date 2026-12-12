@@ -338,7 +338,7 @@ tools:
     source: https://github.com/rhysd/actionlint
     check: {file: .github/workflows/ci.yml, pattern: "rhysd/actionlint:([0-9.]+)@"}
   - name: zizmor
-    version: 1.32.0
+    version: 1.33.1
     spdx: MIT
     license: MIT
     usage: build-time

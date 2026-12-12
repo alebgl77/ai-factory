@@ -144,7 +144,15 @@ details > summary { cursor: pointer; color: var(--mint); font-weight: 640; }
 .method li { margin: .23rem 0; color: var(--dim); }
 .history-controls { margin-top: .45rem; display: flex; align-items: flex-end; flex-wrap: wrap; gap: .55rem; }
 .history-controls label { min-width: min(100%, 18rem); }
-.comparison { margin-top: .65rem; color: var(--gold); min-height: 1.5rem; }
+.comparison { margin-top: .8rem; color: var(--gold); min-height: 1.5rem; font-size: .87rem; }
+.comparison table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.comparison caption { text-align: left; padding-bottom: .45rem; font-weight: 650; }
+.comparison th, .comparison td { padding: .45rem .25rem; text-align: right; overflow-wrap: anywhere; color: var(--ink); }
+.comparison th { color: var(--dim); font-weight: 500; }
+.comparison th:first-child { width: 34%; text-align: left; }
+.comparison td:last-child { color: var(--blue); font-weight: 650; }
+.comparison tr { border-bottom: 1px solid var(--line); }
+.comparison p { margin-top: .55rem; color: var(--gold); }
 #history-list { display: grid; gap: .3rem; }
 #history-list li { padding: .3rem 0; border-top: 1px solid var(--line); color: var(--dim); }
 .footer { border-top: 1px solid var(--line); padding: 1rem 0 1.6rem; display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; font-size: .72rem; color: var(--dim); }
@@ -182,4 +190,9 @@ details > summary { cursor: pointer; color: var(--mint); font-weight: 640; }
   #edge-form, #scenario-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .metrics dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .history-controls > * { width: 100%; }
+  .comparison tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
+  .comparison th:first-child { grid-column: 1 / -1; width: auto; padding-bottom: 0; color: var(--ink); }
+  .comparison thead th:first-child { position: absolute; clip-path: inset(50%); }
+  .comparison th, .comparison td { text-align: left; padding-inline: 0; font-size: .8rem; }
+  .comparison tr > :last-child { text-align: right; }
 }

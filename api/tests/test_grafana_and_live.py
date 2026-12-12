@@ -275,6 +275,66 @@ def test_mixed_mode_with_live_sources(make_client, token_file):
     assert lf and all(x.headers["authorization"].startswith("Basic ") for x in lf)
 
 
+def test_snapshot_lists_qdrant_once_and_keeps_orphan_alerts(make_client):
+    paths = []
+    names = {f"unused-{i:02d}" for i in range(50)}
+
+    def qdrant(request):
+        paths.append(request.url.path)
+        if request.url.path == "/readyz":
+            return httpx.Response(200, text="ok")
+        if request.url.path == "/collections":
+            return httpx.Response(200, json={"result": {"collections": [{"name": n} for n in sorted(names)]}})
+        return httpx.Response(404)
+
+    client = make_client(transport=httpx.MockTransport(qdrant), demo_mode="auto", qdrant_url="http://qdrant:6333")
+    response = client.get("/api/v1/snapshot")
+    assert response.status_code == 200
+    alerts = response.json()["costs"]["alerts"]
+    assert {a["index"] for a in alerts if a["rule"] == "orphan_index"} == names
+    assert paths == ["/readyz", "/collections"]
+
+
+@pytest.mark.parametrize(("mode", "real", "expected"), [
+    ("auto", True, 10), ("never", True, 10), ("auto", False, 90), ("never", False, None),
+])
+def test_simulated_gpu_cannot_skew_real_placement_or_savings(make_client, monkeypatch, mode, real, expected):
+    clients = [{"id": "test", "telemetry": "sim", "util_pct": 90}]
+    if real:
+        clients.extend([{"id": "local", "telemetry": "dcgm", "util_pct": 10},
+                        {"id": "partial", "telemetry": "dcgm", "util_pct": None}])
+    series = [{"device": "test", "t": f"2026-11-03T0{i}:00:00Z", "util_pct": 0, "power_w": 100}
+              for i in range(6)]
+    gpu = {"source": "dcgm" if real else "sim", "devices": clients, "series": series}
+    service = make_client(demo_mode=mode, prometheus_url="http://unused").app.state.service
+    monkeypatch.setattr(service, "sources", lambda: {"prometheus": True})
+    monkeypatch.setattr("app.service.collect_live", lambda *args, **kwargs: {"gpu": gpu})
+    snap = service.snapshot()
+    local = next(t for t in snap["placement"]["targets"] if t["id"] == "local")
+    assert local["util_pct"] == expected
+    if expected is None:
+        assert local["status"] == "down"
+    assert len(snap["gpu"]["devices"]) == len(clients)
+    if real:
+        assert [d["sensitive_sessions"] for d in snap["gpu"]["devices"]] == [0, None, None]
+    assert any(a["rule"] == "idle_gpu" for a in snap["costs"]["alerts"]) == (not real and mode == "auto")
+
+
+@pytest.mark.parametrize("with_sim", [True, False])
+def test_live_spend_excludes_demo_savings(make_client, monkeypatch, with_sim):
+    live = {"usage": [{"date": "2026-11-03", "usecase": "uc-01", "requests": 1, "llm_eur": 1.1}]}
+    if with_sim:
+        live["gpu"] = {"source": "sim", "devices": [{"id": "test", "telemetry": "sim", "util_pct": 0}],
+                       "series": [{"device": "test", "t": f"2026-11-03T0{i}:00:00Z", "util_pct": 0, "power_w": 100}
+                                  for i in range(6)]}
+    service = make_client(demo_mode="auto", prometheus_url="http://unused").app.state.service
+    monkeypatch.setattr(service, "sources", lambda: {"prometheus": True})
+    monkeypatch.setattr("app.service.collect_live", lambda *args, **kwargs: live)
+    snap = service.snapshot()
+    assert snap["meta"]["sections"]["costs"] == "live"
+    assert not any(a["rule"] in {"idle_gpu", "orphan_index"} for a in snap["costs"]["alerts"])
+
+
 def test_gpu_sim_label_reported_as_sim(make_client, token_file):
     class SimRecorder(Recorder):
         @staticmethod

@@ -11,7 +11,8 @@ langfuse_v4=true
 if [[ "$base" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "$base^{commit}" 2>/dev/null; then
   if git diff --quiet --no-ext-diff "$base" HEAD -- \
     ':(glob)docker-compose*.yml' .env.example compose/ config/ api/ dashboard/ sim/ \
-    scripts/smoke_stack.sh scripts/rehearse_postgres_upgrade.sh scripts/check_production.py .github/workflows/ .github/scripts/ \
+    scripts/init_demo_env.py .devcontainer/ scripts/smoke_stack.sh scripts/rehearse_postgres_upgrade.sh \
+    scripts/check_production.py .github/workflows/ .github/scripts/ \
     .github/dependabot.yml licenses/; then
     changed=false
   fi

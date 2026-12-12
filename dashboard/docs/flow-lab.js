@@ -77,6 +77,7 @@
   };
   const number = new Intl.NumberFormat(locale);
   const money = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 6 });
+  const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 });
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'medium' });
   const directionLabels = [[ui('Haut', 'Up'), 0, -1], [ui('Gauche', 'Left'), -1, 0], [ui('Droite', 'Right'), 1, 0], [ui('Bas', 'Down'), 0, 1]];
   const scenarioFields = {
@@ -87,7 +88,8 @@
   let graph = sim.template();
   let selected = 3;
   let result = null;
-  let comparisonIndex = null;
+  let baseline = null;
+  let baselineExpired = false;
   let history = [];
   const memoryOnly = ui('Le stockage du navigateur est indisponible. L’historique reste en mémoire pour cette session.',
     'Browser storage is unavailable. History stays in memory for this session.');
@@ -416,59 +418,93 @@
 
   const historyPick = byId('history-pick');
   const replay = byId('replay');
+  // Snapshots are immutable. Reuse their results without persisting derived metrics.
+  const measurements = new WeakMap();
+  function measuredBatch(entry) {
+    if (!measurements.has(entry)) measurements.set(entry, sim.run(entry.graph, entry.scenario));
+    return measurements.get(entry);
+  }
 
   function renderHistory() {
     historyPick.replaceChildren(option('', history.length ? ui('Choisir un point de comparaison', 'Choose a baseline') : ui('Aucune simulation enregistrée', 'No saved simulations')));
     const list = byId('history-list');
     list.replaceChildren();
     history.forEach((entry, index) => {
-      const measured = sim.run(entry.graph, entry.scenario);
+      const measured = measuredBatch(entry);
       const label = date.format(entry.timestamp) + ' · ' + scenarioLabel(entry.scenario);
       historyPick.append(option(index, label));
       list.append(element('li', label + ' · ' + number.format(measured.tokens) + ' tokens · ' + OUTCOMES[measured.outcome]));
     });
-    historyPick.value = comparisonIndex === null ? '' : comparisonIndex;
+    historyPick.value = baseline ? history.indexOf(baseline) : '';
     historyPick.disabled = !history.length;
-    replay.disabled = comparisonIndex === null;
-    renderComparison();
+    replay.disabled = !baseline;
   }
 
   function renderComparison() {
-    const baseline = comparisonIndex === null ? null : history[comparisonIndex];
     const target = byId('comparison');
     if (!baseline) {
-      target.textContent = '';
+      target.textContent = baselineExpired ? ui(
+        'La référence ne figure plus dans les 12 derniers lots. Choisissez une autre simulation.',
+        'The baseline is no longer in the last 12 batches. Choose another simulation.'
+      ) : '';
       return;
     }
-    const before = sim.run(baseline.graph, baseline.scenario);
     if (!result) {
       target.textContent = ui('Référence sélectionnée. Simulez le lot courant pour comparer.', 'Baseline selected. Simulate the current batch to compare.');
       return;
     }
-    const delta = (after, prior, format) => (after > prior ? '+' : '') + format(after - prior);
-    target.textContent = [
-      ui('Lot courant comparé à la référence', 'Current batch compared with the baseline'),
-      delta(result.tokens, before.tokens, value => number.format(value)) + ' tokens',
-      delta(result.latencyMs, before.latencyMs, value => number.format(value)) + ui(' ms / demande', ' ms / request'),
-      delta(result.eur, before.eur, value => money.format(value)) + ui(' de coût', ' in cost'),
-      delta(result.blocked, before.blocked, value => number.format(value)) + ui(' demandes bloquées', ' blocked requests'),
-    ].join(' · ');
+    const before = measuredBatch(baseline);
+    const table = element('table');
+    table.createCaption().textContent = ui('Lot courant comparé à la référence', 'Current batch compared with the baseline');
+    const heading = table.createTHead().insertRow();
+    for (const label of [ui('Mesure', 'Metric'), ui('Référence', 'Baseline'), ui('Lot courant', 'Current batch'), ui('Écart', 'Change')]) {
+      const cell = element('th', label);
+      cell.scope = 'col';
+      heading.append(cell);
+    }
+
+    const body = table.createTBody();
+    const unavailable = ui('N/D', 'N/A');
+    function metric(label, prior, current, format = number.format, change = format) {
+      const row = body.insertRow();
+      const name = element('th', label);
+      name.scope = 'row';
+      row.append(name);
+      row.insertCell().textContent = prior === null ? unavailable : format(prior);
+      row.insertCell().textContent = current === null ? unavailable : format(current);
+      const diff = prior === null || current === null ? null : current - prior;
+      row.insertCell().textContent = diff === null ? unavailable : (diff > 0 ? '+' : '') + change(diff);
+    }
+    metric(ui('Taux de livraison', 'Delivery rate'), before.delivered / before.requests, result.delivered / result.requests,
+      percent.format, value => number.format(value * 100) + ' pts');
+    metric(ui('Coût pour 1 000 demandes livrées', 'Cost per 1,000 delivered requests'),
+      before.costPerThousand, result.costPerThousand, money.format);
+    metric(ui('Demandes bloquées', 'Blocked requests'), before.blocked, result.blocked);
+    metric(ui('Latence par demande (ms)', 'Latency per request (ms)'), before.latencyMs, result.latencyMs);
+    metric(ui('Tokens du lot', 'Batch tokens'), before.tokens, result.tokens);
+    metric(ui('Coût du lot', 'Batch cost'), before.eur, result.eur, money.format);
+    target.replaceChildren(table);
+    if (!before.delivered || !result.delivered) {
+      target.append(element('p', ui('N/D — Un lot sans livraison ne permet pas de calculer le coût par demande livrée.',
+        'N/A — Cost per delivered request is undefined for a batch with no deliveries.')));
+    }
   }
 
   historyPick.addEventListener('change', () => {
-    comparisonIndex = historyPick.value === '' ? null : Number(historyPick.value);
-    replay.disabled = comparisonIndex === null;
+    baseline = historyPick.value === '' ? null : history[Number(historyPick.value)];
+    baselineExpired = false;
+    replay.disabled = !baseline;
     renderComparison();
   });
 
   replay.addEventListener('click', () => {
-    const entry = comparisonIndex === null ? null : history[comparisonIndex];
+    const entry = baseline;
     if (!entry) return;
     graph = sim.snapshot(entry.graph, entry.scenario, entry.timestamp).graph;
     selected = graph.nodes[0]?.id ?? null;
     setScenario(entry.scenario);
     renderEditor();
-    renderResult(sim.run(graph, entry.scenario));
+    renderResult(measuredBatch(entry));
     status('run-status', ui('Simulation rejouée. L’historique reste inchangé.', 'Simulation replayed. History was kept.'));
     byId('injection').scrollIntoView({ block: 'start' });
   });
@@ -477,12 +513,15 @@
     event.preventDefault();
     const scenario = getScenario();
     try {
-      const next = sim.run(graph, scenario);
-      history = [sim.snapshot(graph, scenario, Date.now()), ...history].slice(0, sim.MAX_HISTORY);
-      comparisonIndex = history.length > 1 ? Math.min((comparisonIndex ?? 0) + 1, history.length - 1) : null;
+      const entry = sim.snapshot(graph, scenario, Date.now());
+      const next = measuredBatch(entry);
+      const reference = baseline ?? history[0] ?? null;
+      history = [entry, ...history].slice(0, sim.MAX_HISTORY);
+      baselineExpired = reference !== null && !history.includes(reference);
+      baseline = baselineExpired ? null : reference;
       persist();
-      renderResult(next);
       renderHistory();
+      renderResult(next);
       status('run-status', ui('Simulation terminée · ', 'Simulation complete · ') + OUTCOMES[next.outcome] + '.');
     } catch (error) { showError(error, 'run-status'); }
   });

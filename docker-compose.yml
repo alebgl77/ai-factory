@@ -209,6 +209,8 @@ services:
       FACTORY_DEMO_MODE: ${FACTORY_DEMO_MODE:-auto}
       FACTORY_DEMO_SEED: ${FACTORY_DEMO_SEED:-42}
       FACTORY_DEFAULT_LANG: ${FACTORY_DEFAULT_LANG:-en}
+      FACTORY_CONNECTOR_TIMEOUT_S: ${FACTORY_CONNECTOR_TIMEOUT_S:-2}
+      FACTORY_CACHE_TTL_S: ${FACTORY_CACHE_TTL_S:-10}
       FACTORY_WORKBENCH_MODE: ${FACTORY_WORKBENCH_MODE:-off}
       FACTORY_WORKBENCH_CYBER_AUDIT: ${FACTORY_WORKBENCH_CYBER_AUDIT:-off}
       FACTORY_WORKBENCH_CHAT_MODE: ${FACTORY_WORKBENCH_CHAT_MODE:-simulation}
@@ -252,7 +254,7 @@ services:
       prometheus:
         condition: service_started
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=3).close()"]
       interval: 15s
       timeout: 5s
       retries: 3

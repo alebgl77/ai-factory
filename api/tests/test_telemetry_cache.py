@@ -20,7 +20,7 @@ def test_independent_live_collectors_overlap():
 
     conns = SimpleNamespace(
         grafana=SimpleNamespace(dashboards=lambda: sample([{"uid": "test"}])),
-        qdrant=SimpleNamespace(collections=lambda: sample([])),
+        qdrant=SimpleNamespace(collections=lambda *, details: sample([])),
     )
     now = dt.datetime(2026, 11, 3, tzinfo=dt.timezone.utc)
     assert live.collect_live(conns, {"grafana": True, "qdrant": True}, today=now.date(), now=now,
@@ -155,3 +155,15 @@ def test_invalid_cost_fx_is_rejected(monkeypatch, value):
 def test_settings_reads_configured_cost_fx(monkeypatch):
     monkeypatch.setenv("FACTORY_COST_FX", "0.8")
     assert Settings.from_env().cost_fx == 0.8
+
+
+@pytest.mark.parametrize(("timeout", "ttl", "expected"), [
+    ("3.5", "0", (3.5, 0.0)),
+    ("100", "-1", (10.0, 0.0)),
+    ("NaN", "inf", (2.0, 10.0)),
+])
+def test_telemetry_settings_are_finite(monkeypatch, timeout, ttl, expected):
+    monkeypatch.setenv("FACTORY_CONNECTOR_TIMEOUT_S", timeout)
+    monkeypatch.setenv("FACTORY_CACHE_TTL_S", ttl)
+    settings = Settings.from_env()
+    assert (settings.connector_timeout_s, settings.cache_ttl_s) == expected

@@ -8,6 +8,11 @@ const files = new Map([
   ['/flow-lab.html', 'text/html'], ['/flow-lab.css', 'text/css'],
   ['/flow-lab.js', 'application/javascript'], ['/flow-sim.js', 'application/javascript'],
 ]);
+async function comparisonCells(page, metric) {
+  const row = page.locator('#comparison tbody tr').filter({ has: page.getByText(metric, { exact: true }) });
+  return (await row.locator('td').allTextContents()).map(text => text.replace(/\s/g, ''));
+}
+
 let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.FLOW_LAB_CHROME || undefined });
@@ -39,6 +44,7 @@ try {
   await page.getByRole('button', { name: 'Simuler le lot' }).click();
   assert.match(await page.locator('#model-split').textContent(), /100 inférence\(s\) locale\(s\) · 0 distante/);
   assert.match(await page.locator('#comparison').textContent(), /Lot courant comparé/);
+  assert.deepEqual(await comparisonCells(page, 'Coût pour 1 000 demandes livrées'), ['1,038€', '0,3384€', '-0,6996€']);
   if (process.env.FLOW_LAB_SCREENSHOT_DIR) {
     await page.screenshot({ path: join(process.env.FLOW_LAB_SCREENSHOT_DIR, 'ai-factory-flow-lab-desktop.png'), fullPage: true });
   }
@@ -48,6 +54,9 @@ try {
   await page.getByRole('button', { name: 'Simuler le lot' }).click();
   assert.equal(await page.locator('#outcome').textContent(), 'Lot bloqué');
   assert.match(await page.locator('#warnings').textContent(), /avant toute tentative/);
+  assert.deepEqual(await comparisonCells(page, 'Taux de livraison'), ['100%', '0%', '-100pts']);
+  assert.deepEqual(await comparisonCells(page, 'Coût pour 1 000 demandes livrées'), ['1,038€', 'N/D', 'N/D']);
+  assert.match(await page.locator('#comparison').textContent(), /sans livraison/);
 
   await page.getByRole('button', { name: 'Ajouter Modèle CPU' }).press('Enter');
   const node = page.getByRole('button', { name: 'Modèle CPU · 7', exact: true });
@@ -68,6 +77,7 @@ try {
   await page.getByRole('button', { name: 'Rejouer la sélection' }).click();
   assert.equal(await page.locator('#outcome').textContent(), 'Lot bloqué');
   assert.equal(await page.locator('#history-list li').count(), 3);
+  assert.deepEqual(await comparisonCells(page, 'Coût pour 1 000 demandes livrées'), ['N/D', 'N/D', 'N/D']);
   assert.deepEqual(errors, []);
   assert.ok(requests.length >= 4);
   assert.ok(requests.every(request => new URL(request).origin === origin && files.has(new URL(request).pathname)));
@@ -81,6 +91,12 @@ try {
   await mobile.getByRole('button', { name: 'Simuler le lot' }).click();
   assert.equal(await mobile.locator('#outcome').textContent(), 'Lot livré');
   assert.match(await mobile.locator('#warnings').textContent(), /activé son repli/);
+  await mobile.locator('#requests').fill('200');
+  await mobile.locator('#scenario-form .run').click();
+  assert.deepEqual(await comparisonCells(mobile, 'Taux de livraison'), ['100%', '100%', '0pts']);
+  assert.deepEqual(await comparisonCells(mobile, 'Coût pour 1 000 demandes livrées'), ['0,3384€', '0,3384€', '0,00€']);
+  assert.deepEqual(await comparisonCells(mobile, 'Coût du lot'), ['0,03384€', '0,06768€', '+0,03384€']);
+  assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   if (process.env.FLOW_LAB_SCREENSHOT_DIR) {
     await mobile.screenshot({ path: join(process.env.FLOW_LAB_SCREENSHOT_DIR, 'ai-factory-flow-lab-mobile.png'), fullPage: true });
   }
@@ -94,6 +110,35 @@ try {
   await page.getByRole('button', { name: 'Simulate the batch' }).click();
   assert.equal(await page.locator('#outcome').textContent(), 'Batch delivered');
   assert.match(await page.locator('#warnings').textContent(), /used its fallback/);
+  assert.deepEqual(await comparisonCells(page, 'Delivery rate'), ['0%', '100%', '+100pts']);
+  assert.deepEqual(await comparisonCells(page, 'Cost per 1,000 delivered requests'), ['N/A', '€0.3384', 'N/A']);
+  assert.match(await page.locator('#comparison').textContent(), /no deliveries/);
+
+  // The normalized cost must not magnify rounding on a one-request batch.
+  await page.locator('#requests').fill('1');
+  await page.locator('#scenario-form .run').click();
+  assert.deepEqual(await comparisonCells(page, 'Cost per 1,000 delivered requests'), ['N/A', '€0.3384', 'N/A']);
+
+  // Fill the bounded history, follow the selected run and then evict it.
+  const picker = page.locator('#history-pick');
+  for (let size = 2; size <= 8; size++) {
+    await page.locator('#requests').fill(String(size));
+    await page.locator('#scenario-form .run').click();
+  }
+  assert.equal(await page.locator('#history-list li').count(), 12);
+  await picker.selectOption('10');
+  const selectedLabel = await picker.locator('option:checked').textContent();
+  await page.locator('#scenario-form .run').click();
+  assert.equal(await picker.inputValue(), '11');
+  assert.equal(await picker.locator('option:checked').textContent(), selectedLabel);
+  await page.locator('#scenario-form .run').click();
+  assert.equal(await picker.inputValue(), '');
+  assert.equal(await page.locator('#replay').isDisabled(), true);
+  assert.equal(await page.locator('#comparison table').count(), 0);
+  assert.match(await page.locator('#comparison').textContent(), /no longer in the last 12 batches/);
+  await picker.selectOption('0');
+  assert.equal(await page.locator('#replay').isEnabled(), true);
+  assert.doesNotMatch(await page.locator('#comparison').textContent(), /no longer/);
   assert.equal(await page.evaluate(async () => {
     try { await fetch('./flow-lab.js'); return true; } catch { return false; }
   }), false);

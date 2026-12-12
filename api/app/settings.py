@@ -73,7 +73,8 @@ def _env_float(name: str, default: float) -> float:
     if raw is None:
         return default
     try:
-        return float(raw)
+        value = float(raw)
+        return value if math.isfinite(value) else default
     except ValueError:
         return default
 

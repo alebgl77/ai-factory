@@ -65,7 +65,7 @@ alert gives an estimated monthly saving and an action.
 | `low_cache_hit` | repeated requests ≥ 40% and cache hit rate ≤ 20% | share of repeated input not served by the cache | prompt cache or semantic cache in the gateway |
 | `retry_storm` | retries > 5% of requests (critical at twice that) | cost of retries beyond the threshold | exponential backoff, circuit breaker, fix the tool schemas |
 | `prompt_bloat` | average prompt size +30% over the period | added input tokens | compress the context, reduce the RAG top-k, version the prompt |
-| `idle_gpu` | local GPU < 10% utilization for ≥ 4 consecutive hours | energy consumed while idle | schedule reindexing and evaluations in these slots, or standby |
+| `idle_gpu` | GPU utilization below 10% for ≥ 4 consecutive hourly samples from the same source and GPU number | energy consumed while idle | schedule reindexing and evaluations in these slots, or standby |
 | `orphan_index` | vector index with no query for > 14 days or no active use case | monthly cost of the index | archive the snapshot, then delete the collection |
 | `eval_overspend` | evaluations > 25% of the use case's LLM cost | overspend beyond 25% | sample the evaluation set, use a smaller judge |
 | `budget_breach` | spend or forecast ≥ 90% of the cost center's budget (critical at 100%) | forecast overrun | apply the proposed savings or revise the budget |

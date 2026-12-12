@@ -30,6 +30,16 @@ const seatDemoRoster = page => page.evaluate(() => {
   twin.refresh();
 });
 const sceneReady = page => page.locator('#loading[data-scene="ready"]').waitFor({ state: 'attached', timeout: 30000 });
+const watchDecodes = page => page.addInitScript(() => {
+  const decode = HTMLImageElement.prototype.decode;
+  const stats = window.visualDecodes = { active: 0, peak: 0 };
+  HTMLImageElement.prototype.decode = async function () {
+    if (!this.src.startsWith('data:image/webp')) return decode.call(this);
+    stats.peak = Math.max(stats.peak, ++stats.active);
+    try { return await decode.call(this); }
+    finally { stats.active--; }
+  };
+});
 const mountedSeatPortraits = page => page.evaluate(() => Object.values(window.__twin.VIS)
   .flatMap(space => space.avatars).filter(avatar => avatar.portrait && !avatar.head.visible)
   .map(avatar => avatar.portrait.name).sort());
@@ -265,6 +275,11 @@ if (!process.env.E2E_BASE_URL) {
   check('placement distinguishes the recommendation from direct gateway behavior',
     (await page.locator('#cBody .cnote').textContent()).includes('Direct C3, C4 requests require the local GPU') &&
     (await page.locator('#cBody .cnote').textContent()).includes('does not enqueue work'));
+  const gpuCards = page.locator('#cBody .gpu-card');
+  check('placement reports each device with the simulated telemetry label',
+    await gpuCards.count() === await page.evaluate(() => window.__twin.SNAP.gpu.devices.length) &&
+    (await gpuCards.first().textContent()).includes('gpu0') &&
+    /simulated/i.test(await gpuCards.first().textContent()));
   await page.keyboard.press('Escape');
   await page.getByRole('tab', { name: 'Planning', exact: true }).click();
   check('the weekly export is labelled in English', await page.getByText('Weekly export', { exact: true }).count() === 1);
@@ -1001,6 +1016,7 @@ if (!process.env.E2E_BASE_URL) {
   const portfolioCallsBeforeStatic = portfolioRequests.length;
   const assistCallsBeforeStatic = assistRequests.length;
   const staticPage = await ctx.newPage();
+  await watchDecodes(staticPage);
   const portraitScriptReads = [];
   staticPage.on('request', request => {
     const name = new URL(request.url()).pathname.split('/').at(-1);
@@ -1019,6 +1035,8 @@ if (!process.env.E2E_BASE_URL) {
   await staticPage.waitForFunction(() => Object.values(window.__twin.VIS).flatMap(space => space.avatars)
     .filter(avatar => avatar.portrait).length === 12, null, { timeout: 15000 });
   const rosterPortraits = await mountedSeatPortraits(staticPage);
+  const desktopPeak = await staticPage.evaluate(() => window.visualDecodes.peak);
+  check('desktop limits simultaneous visual decodes to three', desktopPeak > 0 && desktopPeak <= 3, String(desktopPeak));
   check('all twelve fictional identities mount distinct 3D portraits at their desks', new Set(rosterPortraits).size === 12);
   check('all twelve portraits use calibrated neck heights and keep the garment collar', await staticPage.evaluate(() => {
     const avatars = Object.values(window.__twin.VIS).flatMap(space => space.avatars).filter(avatar => avatar.portrait);
@@ -1247,19 +1265,39 @@ if (!process.env.E2E_BASE_URL) {
 
   const mobile = await ctx.newPage();
   await mobile.setViewportSize({ width: 390, height: 844 });
+  await watchDecodes(mobile);
+  await mobile.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+  const packRequests = [];
+  mobile.on('request', request => {
+    const name = new URL(request.url()).pathname.split('/').at(-1);
+    if (['assets.js', 'portrait-atlases.js', 'camille-model.js'].includes(name)) packRequests.push(name);
+  });
   const atlasManifest = fs.readFileSync(path.join(root, 'dashboard/assets/portrait-atlases.js'), 'utf8');
   await mobile.route('**/assets/portrait-atlases.js', route => route.fulfill({ contentType: 'application/javascript',
     body: `${atlasManifest}\nwindow.FactoryPortraitAtlases = {...window.FactoryPortraitAtlases,p02:{...window.FactoryPortraitAtlases.p02,src:'data:image/webp;base64,AAAA'}};` }));
   await mobile.goto('http://factory.test/?static&lang=fr');
   await mobile.waitForFunction(() => window.__appReady === true, null, { timeout: 30000 });
+  await sceneReady(mobile);
   await seatDemoRoster(mobile);
+  await mobile.locator('#encounterOpen').click();
+  check('mobile exchange controls are visible without horizontal overflow', await mobile.locator('#encounterScenario').isVisible() &&
+    await mobile.locator('#encounterPanel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await mobile.locator('#encounterStart').click();
+  await mobile.locator('#helpBtn').click();
+  const optIn = mobile.getByRole('button', { name: /Économie de données/ });
+  check('data saver keeps a usable scene without any optional pack', await optIn.isVisible() &&
+    packRequests.length === 0 && (await mountedSeatPortraits(mobile)).length === 0 &&
+    JSON.stringify(await encounterPortraits(mobile)) === JSON.stringify([null, null]));
+  await optIn.click();
+  await mobile.keyboard.press('Escape');
   await mobile.waitForFunction(() => Object.values(window.__twin.VIS).flatMap(space => space.avatars)
     .filter(avatar => avatar.portrait).length === 11, null, { timeout: 15000 });
   check('one corrupt atlas falls back on mobile while the other eleven remain available', await mobile.evaluate(() =>
     Object.values(window.__twin.VIS).some(space => space.avatars.some(avatar => avatar.emp === 'p02' && avatar.head.visible && !avatar.portrait))));
-  await mobile.locator('#encounterOpen').click();
-  check('mobile exchange controls are visible without horizontal overflow', await mobile.locator('#encounterScenario').isVisible() &&
-    await mobile.locator('#encounterPanel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  check('mobile opt-in loads each pack once and decodes one image at a time', new Set(packRequests).size === 3 &&
+    packRequests.length === 3 && await mobile.evaluate(() => window.visualDecodes.peak === 1), packRequests.join(', '));
+  check('an exchange already in progress gains the two correct portraits on opt-in',
+    JSON.stringify(await encounterPortraits(mobile)) === JSON.stringify(['factory-portrait-p01', 'factory-portrait-p10']));
   await mobile.keyboard.press('Escape');
   await mobile.locator('#tabFactory').click();
   await mobile.locator('#factoryPanel [data-csec="shadow"]').click();

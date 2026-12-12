@@ -18,6 +18,13 @@ test('nominal batch is deterministic and accounting distinguishes delivery, atte
   assert.equal(result.latencyMs, 680);
 });
 
+test('cost per thousand uses unrounded delivered cost across different batch sizes', () => {
+  for (const requests of [1, 100, 5000]) {
+    const result = sim.run(sim.template(), scenario({ requests, fault: 'remote' }));
+    assert.equal(result.costPerThousand, 0.3384);
+  }
+});
+
 test('C3 and C4 prefer the restricted branch, with no distant model consumption', () => {
   for (const classification of [3, 4]) {
     const result = sim.run(sim.template(), scenario({ classification }));
@@ -79,6 +86,8 @@ test('synthetic retrieval adds input tokens; consumed model tokens survive incom
   graph.edges = graph.edges.filter(edge => edge.from !== 4);
   const result = sim.run(graph, scenario({ requests: 3, input: 100, output: 20 }));
   assert.deepEqual([result.delivered, result.failed, result.remote, result.input, result.output], [0, 3, 3, 1452, 60]);
+  assert.ok(result.eur > 0);
+  assert.equal(result.costPerThousand, null);
   assert.deepEqual(result.warnings, ['unrouted']);
 });
 

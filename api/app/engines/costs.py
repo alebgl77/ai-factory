@@ -11,6 +11,7 @@ Money is computed in integer cents so that allocations always add up to the tota
 from __future__ import annotations
 
 import datetime as dt
+import math
 from collections import defaultdict
 from typing import Any
 
@@ -319,6 +320,40 @@ def _cheaper_ratio(current: dict[str, Any] | None, models: list[dict[str, Any]],
     return min(1.0, best[0] / base), best[1]
 
 
+def _idle_gpu_run(points: list[dict[str, Any]], max_util: float) -> tuple[int, float]:
+    """Return hours and kWh for the longest uninterrupted run of hourly idle samples."""
+    samples: dict[dt.datetime, float | None] = {}
+    for point in points:
+        stamp = to_datetime(point.get("t"))
+        if stamp is None:
+            continue
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=dt.timezone.utc)
+        stamp = stamp.astimezone(dt.timezone.utc)
+        util, power = point.get("util_pct"), point.get("power_w")
+        # Missing utilisation is not evidence of idleness. Only price measured power.
+        idle = isinstance(util, (int, float)) and 0 <= util < max_util
+        watts = power if isinstance(power, (int, float)) and math.isfinite(power) and power >= 0 else 0.0
+        sample = watts if idle else None
+        # Count a repeated reading once and discard contradictory readings.
+        if samples.setdefault(stamp, sample) != sample:
+            samples[stamp] = None
+
+    hours = best_hours = 0
+    wh = best_wh = 0.0
+    previous = None
+    for stamp, watts in sorted(samples.items()):
+        if watts is None or previous is None or stamp - previous != dt.timedelta(hours=1):
+            hours, wh = 0, 0.0
+        previous = stamp
+        if watts is not None:
+            hours += 1
+            wh += watts
+            if hours > best_hours:
+                best_hours, best_wh = hours, wh
+    return best_hours, best_wh / 1000.0
+
+
 def waste_alerts(rows: dict[str, dict[str, Any]], by_usecase: list[dict[str, Any]],
                  by_cost_center: list[dict[str, Any]], usecases: list[dict[str, Any]], factory_cfg: dict[str, Any],
                  models: list[dict[str, Any]], *, days: int, today: dt.date,
@@ -416,24 +451,13 @@ def waste_alerts(rows: dict[str, dict[str, Any]], by_usecase: list[dict[str, Any
         for p in gpu_series:
             by_dev[str(p.get("device", "gpu0"))].append(p)
         for dev, points in sorted(by_dev.items()):
-            points = sorted(points, key=lambda p: str(p.get("t")))
-            best_run: list[dict[str, Any]] = []
-            run: list[dict[str, Any]] = []
-            for p in points:
-                if float(p.get("util_pct") or 0) < max_util:
-                    run.append(p)
-                    if len(run) > len(best_run):
-                        best_run = list(run)
-                else:
-                    run = []
-            hours = float(len(best_run))  # series step is one hour
-            if hours >= min_hours:
-                kwh_used = sum(float(p.get("power_w") or 0) for p in best_run) / 1000.0
+            hours, kwh_used = _idle_gpu_run(points, max_util)
+            if hours and hours >= min_hours:
                 saving = kwh_used * kwh * 30.0
                 add("idle_gpu", None, _sev(hours, min_hours, 2.0),
                     msg(lang, "costs.alert.idle_gpu.message", device=dev, hours=int(hours), max=int(max_util)),
                     saving, msg(lang, "costs.alert.idle_gpu.action"),
-                    value=hours, threshold=min_hours, device=dev, target="local")
+                    value=float(hours), threshold=min_hours, device=dev, target="local")
 
     # 6. orphan_index: vector index not queried recently or not used by an active use case.
     cfg = rules.get("orphan_index")
