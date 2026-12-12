@@ -11,6 +11,20 @@ The dashboard bundles seven materials and single-view and four-view portraits fo
 fictional demo profiles. The Observatory uses terrazzo. See the [source hashes and rebuild
 instructions](../dashboard/assets/PROVENANCE.md).
 
+## Loading the 3D details
+
+The scene renders first. With browser data saver enabled (`saveData` or
+`prefers-reduced-data`), the three optional scripts stay unloaded until you open
+**?** and choose **Load 3D details for this visit**. The choice lasts until reload.
+This skips up to 2,961,060 bytes of uncompressed scripts for the full demo roster.
+Three.js, the dashboard and the cover image still load.
+
+Otherwise the pack starts at idle. A shared queue decodes one image at a time on
+screens up to 860 px wide or devices with a coarse primary pointer, and up to three
+elsewhere. It includes portrait construction and prioritizes the selected profile.
+API views skip the fictional avatar thumbnails. The browser tests check request
+counts, concurrent decodes and fallback when an atlas is corrupt.
+
 ## Procedure (≈ 30 min)
 
 1. Open **a single** ChatGPT conversation and paste the framing message below first: the style
