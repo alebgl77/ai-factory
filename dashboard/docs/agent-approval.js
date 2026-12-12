@@ -3,9 +3,41 @@
   'use strict';
   const rounds = Array.from(document.querySelectorAll('.round'));
   const summary = document.getElementById('summary');
+  const review = document.getElementById('review');
+  const entry = document.getElementById('review-entry');
   const marks = Array.from(document.querySelectorAll('.steps span'));
   const restart = document.getElementById('restart');
-  let score = 0;
+
+  // Use the localized answers and feedback already shown in each round.
+  function answerText(button) {
+    const copy = button.cloneNode(true);
+    copy.querySelector('[aria-hidden]').remove();
+    return copy.textContent.trim();
+  }
+
+  function renderReview() {
+    let score = 0;
+    review.replaceChildren();
+    for (const round of rounds) {
+      const picked = round.querySelector('.chosen');
+      const expected = round.querySelector('[data-correct]');
+      const correct = picked === expected;
+      if (correct) score += 1;
+      const row = entry.content.cloneNode(true);
+      row.querySelector('details').open = !correct;
+      row.querySelector('.review-title').textContent = round.querySelector('h2').textContent;
+      row.querySelector('.picked').textContent = answerText(picked);
+      row.querySelector('.expected').hidden = correct;
+      row.querySelector('.expected span').textContent = answerText(expected);
+      const reason = round.querySelector('.feedback p').cloneNode(true);
+      const verdict = reason.querySelector('strong');
+      row.querySelector('strong').textContent = verdict.textContent;
+      verdict.remove();
+      row.querySelector('.explanation').textContent = reason.textContent.trim();
+      review.append(row);
+    }
+    document.getElementById('score').textContent = String(score);
+  }
 
   function show(index) {
     rounds.forEach((round, i) => { round.hidden = i !== index; });
@@ -21,7 +53,6 @@
       button.addEventListener('click', () => {
         if (!feedback.hidden) return;
         const correct = button.hasAttribute('data-correct');
-        if (correct) score += 1;
         choices.forEach((choice) => {
           choice.disabled = true;
           choice.classList.toggle('chosen', choice === button);
@@ -34,12 +65,12 @@
     });
     round.querySelector('.next').addEventListener('click', () => {
       if (feedback.hidden) return;
-      document.getElementById('score').textContent = String(score);
+      if (index === rounds.length - 1) renderReview();
       show(index + 1);
     });
   });
   restart.addEventListener('click', () => {
-    score = 0;
+    review.replaceChildren();
     document.getElementById('score').textContent = '0';
     rounds.forEach((round) => {
       round.querySelector('.feedback').hidden = true;

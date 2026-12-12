@@ -43,7 +43,7 @@
       </div>
       <div class="panel">
         <div class="strip"><span class="label">Draft order</span><div class="steps" aria-hidden="true"><span class="active"></span><span></span><span></span></div></div>
-        <noscript><p>Enable JavaScript to answer or download the scenarios.</p></noscript>
+        <noscript><p>Enable JavaScript to answer. You can still <a href="./agent-approval.feature" download>download the scenarios</a>.</p></noscript>
         <section class="round">
           <div class="slip">
             <p class="label">Decision 01 / 03</p>
@@ -66,13 +66,13 @@
             <h2 tabindex="-1">Response lost</h2>
             <dl><div><dt>Approved amount</dt><dd>€1,299</dd></div><div><dt>Write outcome</dt><dd>Unknown</dd></div></dl>
           </div>
-          <p class="prompt">The revised amount is approved. The write times out. How should the agent resume after a restart?</p>
+          <p class="prompt">The revised amount is approved. The write times out. This ERP guarantees a single draft per reference. After a restart, which reference should the agent use for the same order?</p>
           <div class="choices">
             <button type="button" class="answer" data-correct><span aria-hidden="true">A</span>Reuse the same reference</button>
             <button type="button" class="answer"><span aria-hidden="true">B</span>Generate a fresh reference</button>
           </div>
           <div class="feedback" data-good="Correct." data-bad="Reconsider this choice." tabindex="-1" hidden>
-            <p><strong></strong> The ERP may have saved the order. This adapter enforces a unique reference. Retry the same operation with the same key, then read the draft back. Without that guarantee, check the outcome before retrying.</p>
+            <p><strong></strong> The ERP may have saved the order. Reuse the key only for the same approved operation, then read the draft back. If the ERP cannot guarantee uniqueness, stop and check its records before retrying.</p>
             <button type="button" class="next">Next decision →</button>
           </div>
         </section>
@@ -95,8 +95,19 @@
         <section id="summary" hidden>
           <p class="label">Your results</p>
           <h2 tabindex="-1"><span id="score">0</span>/3 correct on the first try</h2>
-          <p>Approve each revision, keep a stable reference and check the ERP. Now reproduce this sequence in Python.</p>
-          <a class="next" href="#python">Reproduce the timeout in Python ↓</a>
+          <p>Open each decision to review your answer and the reasoning.</p>
+          <ol id="review"></ol>
+          <template id="review-entry">
+            <li>
+              <details>
+                <summary><span class="review-title"></span> <strong></strong></summary>
+                <p>Your choice · <span class="picked"></span></p>
+                <p class="expected">Correct answer · <span></span></p>
+                <p class="explanation"></p>
+              </details>
+            </li>
+          </template>
+          <a class="next" href="#python">Reproduce the timeout in Python&nbsp;↓</a>
           <button type="button" id="restart">Start over</button>
         </section>
       </div>
@@ -114,9 +125,9 @@ python examples/adaptive_workbench.py</code></pre>
           <a href="https://github.com/alebgl77/ai-factory/blob/main/examples/adaptive_workbench.py">Open the Python example ↗</a>
         </div>
         <div>
-          <h3>Try a manual approval</h3>
-          <p>Open the Aster case, enter a reason, select “Approve” and find the simulated receipt <code>ERP-DRAFT-104</code> in the history.</p>
-          <a href="../companion/index.html?lang=en&amp;demo_case=DEMO-104&amp;demo_revision=1">Try approval in the live demo →</a>
+          <h3>Try a separate simulated approval</h3>
+          <p>In the public demo, review Aster’s €2,450 draft. Enter a fictional reason, select “Approve” and find the simulated receipt <code>ERP-DRAFT-104</code> in the history.</p>
+          <a href="https://alebgl77.github.io/ai-factory/companion/index.html?lang=en&amp;demo_case=DEMO-104&amp;demo_revision=1" rel="noreferrer">Open the public demo on GitHub Pages ↗</a>
           <p><a href="https://github.com/alebgl77/ai-factory/blob/main/docs/ADAPTIVE_WORKBENCH.md#connect-a-draft-erp-adapter">Connect an ERP ↗</a></p>
         </div>
       </div>
