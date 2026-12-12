@@ -20,16 +20,32 @@ async function exercise(lang, slug, width) {
     'https://alebgl77.github.io/ai-factory/companion/index.html?lang=' + lang + '&demo_case=DEMO-104&demo_revision=1');
   assert.equal(await demo.getAttribute('rel'), 'noreferrer');
   assert.equal(await page.locator('.download').getAttribute('href'), './' + slug + '.feature');
+  assert.match(await page.locator('.intro .label').textContent(), /90 s/);
+  assert.match(await page.locator('.intro .note').textContent(),
+    lang === 'en' ? /No order is placed/ : /Aucune commande passée/);
+  const amounts = await page.locator('.round dd').allTextContents();
+  assert.deepEqual([amounts[0], amounts[1], amounts[2], amounts[4]].map(value => value.replace(/\D/g, '')),
+    ['1289', '1299', '1299', '1299']);
+  const proof = page.locator('.takeaway a');
+  const guide = lang === 'fr' ? 'docs/fr/ERP_BENCHMARK.md' : 'docs/ERP_BENCHMARK.md';
+  assert.equal(await proof.getAttribute('href'), 'https://github.com/alebgl77/ai-factory/blob/main/' + guide);
+  assert.equal(await proof.getAttribute('rel'), 'noreferrer');
 
   const fits = async () => assert.ok(await page.evaluate(() =>
     document.documentElement.scrollWidth <= document.documentElement.clientWidth), lang + ' at ' + width);
   const focused = async selector => assert.equal(await page.locator(selector + ':focus').count(), 1);
   const review = page.locator('#review details');
   const round = page.locator('.round:visible');
+  const current = page.locator('.steps [aria-current="step"]');
+  const advice = page.locator('.takeaway p');
   await fits();
-  for (const [choices, score] of [[[0, 0, 1], 2], [[0, 1, 0], 0], [[1, 0, 1], 3]]) {
+  for (const [choices, score, gap] of [
+    [[0, 1, 0], 0, 0], [[1, 1, 1], 2, 1], [[1, 0, 0], 2, 2], [[1, 0, 1], 3, null],
+  ]) {
     const answers = [];
     for (const index of choices) {
+      assert.equal(await current.count(), 1);
+      assert.equal(await current.evaluate(step => Array.from(step.parentNode.children).indexOf(step)), answers.length);
       const buttons = round.locator('.answer');
       const answer = buttons.nth(index);
       answers.push(await answer.evaluate(button => button.lastChild.textContent.trim()));
@@ -43,6 +59,16 @@ async function exercise(lang, slug, width) {
       await focused('.panel h2');
     }
     assert.equal(await page.locator('#score').textContent(), String(score));
+    assert.equal(await current.count(), 0);
+    assert.equal(await page.locator('.steps .complete').count(), 3);
+    assert.ok(await proof.isVisible());
+    const outcome = await page.locator('#summary dd').allTextContents();
+    assert.deepEqual(outcome.map(value => value.replace(/\s/g, '')),
+      lang === 'en' ? ['0drafts', '1×€1,299'] : ['0brouillon', '1×1299€']);
+    const suggested = gap === null ? await advice.getAttribute('data-ready') :
+      await page.locator('.round').nth(gap).getAttribute('data-action');
+    assert.ok(suggested);
+    assert.equal(await advice.textContent(), suggested);
     assert.deepEqual(await review.locator('.picked').allTextContents(), answers);
     assert.equal(await page.locator('#review details[open]').count(), 3 - score);
     if (!choices[0]) {
@@ -57,6 +83,8 @@ async function exercise(lang, slug, width) {
     await page.locator('#restart').press('Enter');
     await focused('.round h2');
     assert.equal(await review.count(), 0);
+    assert.equal(await advice.textContent(), '');
+    assert.equal(await page.locator('.steps .complete').count(), 0);
     assert.equal(await page.locator('.answer:disabled, .chosen').count(), 0);
     assert.equal(await page.locator('#score').textContent(), '0');
   }
@@ -65,11 +93,11 @@ async function exercise(lang, slug, width) {
 }
 
 try {
-  for (const width of [320, 1280]) {
+  for (const width of [320, 900, 1280]) {
     await exercise('en', 'agent-approval', width);
     await exercise('fr', 'validation-agent', width);
   }
-  console.log('OK: ERP approval review, keyboard replay, isolated demo links and EN/FR layouts.');
+  console.log('OK: ERP decisions, expected outcome, tailored review, keyboard replay, offline EN/FR layouts.');
 } finally {
   await browser.close();
 }
