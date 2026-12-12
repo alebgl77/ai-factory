@@ -120,7 +120,7 @@ def assemble_snapshot(cfg: dict[str, Any], usecases: list[dict[str, Any]], demo:
                 by_index.setdefault(str(idx), []).append(str(uc.get("id")))
         indexes = [{**c, "usecases": by_index.get(c["index"], []), "last_query_at": None,
                     "eur_month": c.get("eur_month", 0.0)} for c in live["qdrant_collections"]]
-    elif demo_allowed:
+    elif demo_allowed and not live.get("usage"):
         indexes = demo.get("indexes") or []
     else:
         indexes = []
@@ -136,6 +136,8 @@ def assemble_snapshot(cfg: dict[str, Any], usecases: list[dict[str, Any]], demo:
         usage, sections["costs"] = [], "none"
     operating_ids = {d["id"] for d in _operating_devices(gpu_in, demo_allowed)}
     operating_series = [p for p in gpu_in.get("series") or [] if p.get("device") in operating_ids]
+    if sections["costs"] == "live" and gpu_source == "sim":
+        operating_series = []
     costs = compute_costs(usage, usecases, fcfg, models, days=days, today=today, mode=cost_mode,
                           gpu_series=operating_series, indexes=indexes, lang=lang)
 
@@ -180,8 +182,10 @@ def assemble_snapshot(cfg: dict[str, Any], usecases: list[dict[str, Any]], demo:
     if sections["gpu"] == "live":
         local_sensitive = sum(1 for w in placement["workloads"] if w["target"] == "local"
                               and w.get("sensitivity") in (policy.get("sensitive_classes") or []))
+        # Placement identifies a target, not a physical GPU. Never duplicate its workload count.
+        per_device = None if local_sensitive and len(operating_ids) > 1 else local_sensitive
         for d in devices:
-            d["sensitive_sessions"] = local_sensitive if d["id"] in operating_ids else 0
+            d["sensitive_sessions"] = per_device if d["id"] in operating_ids else 0
     gpu = {"source": gpu_source, "available": bool(devices),
            "devices": devices, "series": copy.deepcopy(gpu_in.get("series") or [])}
 

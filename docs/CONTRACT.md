@@ -528,7 +528,10 @@ Requests carry `metadata.usecase` (and `metadata.agent`) for cost attribution.
   missing historical power are `null`. A reported zero remains numeric.
   The `telemetry` field on a live device identifies simulated data even in mixed fleets. Real
   devices take precedence for placement and idle alerts. Simulated readings alone can inform
-  these calculations only when demo data is allowed.
+  these calculations only when demo data is allowed. Live spending never includes estimated
+  savings from simulated GPUs or fictional indexes. The placement plan counts workloads per
+  target. With multiple eligible GPUs and no per-device allocation, `sensitive_sessions` is
+  `null` on those devices when the target has sensitive workloads.
 - Dashboard: visit mode (first-person walk, `window.__twin.pov` test hook) and the optional visual
   pack `dashboard/assets/assets.js` (`window.__AF_ASSETS`, see `docs/ASSETS.md`).
 - Gateway guardrails (compose/litellm/factory_callbacks.py): `factory_llm_guardrail_events_total{type,action,usecase}`

@@ -315,7 +315,24 @@ def test_simulated_gpu_cannot_skew_real_placement_or_savings(make_client, monkey
     if expected is None:
         assert local["status"] == "down"
     assert len(snap["gpu"]["devices"]) == len(clients)
+    if real:
+        assert [d["sensitive_sessions"] for d in snap["gpu"]["devices"]] == [0, None, None]
     assert any(a["rule"] == "idle_gpu" for a in snap["costs"]["alerts"]) == (not real and mode == "auto")
+
+
+@pytest.mark.parametrize("with_sim", [True, False])
+def test_live_spend_excludes_demo_savings(make_client, monkeypatch, with_sim):
+    live = {"usage": [{"date": "2026-11-03", "usecase": "uc-01", "requests": 1, "llm_eur": 1.1}]}
+    if with_sim:
+        live["gpu"] = {"source": "sim", "devices": [{"id": "test", "telemetry": "sim", "util_pct": 0}],
+                       "series": [{"device": "test", "t": f"2026-11-03T0{i}:00:00Z", "util_pct": 0, "power_w": 100}
+                                  for i in range(6)]}
+    service = make_client(demo_mode="auto", prometheus_url="http://unused").app.state.service
+    monkeypatch.setattr(service, "sources", lambda: {"prometheus": True})
+    monkeypatch.setattr("app.service.collect_live", lambda *args, **kwargs: live)
+    snap = service.snapshot()
+    assert snap["meta"]["sections"]["costs"] == "live"
+    assert not any(a["rule"] in {"idle_gpu", "orphan_index"} for a in snap["costs"]["alerts"])
 
 
 def test_gpu_sim_label_reported_as_sim(make_client, token_file):
