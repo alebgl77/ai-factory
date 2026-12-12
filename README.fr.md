@@ -18,6 +18,7 @@ dépôt propose une démo dans le navigateur et une pile auto-hébergée pour le
 |---|---|
 | **Agents** | Ouvrez **Projets et tâches** dans la [démo 3D](https://alebgl77.github.io/ai-factory/?lang=fr). Dépliez une tâche pour suivre le travail délégué et sa consommation de tokens. |
 | **Décisions** | Examinez un brouillon ERP fictif dans le [Compagnon de décision](https://alebgl77.github.io/ai-factory/companion/index.html?lang=fr&demo_case=DEMO-104&demo_revision=1). Saisissez un motif et retrouvez le reçu simulé dans l’historique. |
+| **Gouvernance** | [Ouvrez l’Observatoire des décisions](https://alebgl77.github.io/ai-factory/companion/index.html?lang=fr&view=observatory). Comparez trois niveaux d’autonomie sur le même brouillon, simulez une preuve manquante, puis examinez les coûts et exportez les preuves. |
 | **Modèles** | Lancez un scénario de routage dans le [Laboratoire de flux](https://alebgl77.github.io/ai-factory/docs/flow-lab.html?lang=fr) et consultez les estimations de tokens et de latence. |
 
 La démo utilise des données fictives dans le navigateur et fonctionne sans clé fournisseur. [Guide visuel des cinq circuits](https://alebgl77.github.io/ai-factory/docs/index.html#visual-tour)

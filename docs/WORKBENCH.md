@@ -104,6 +104,53 @@ duration and tokens are unknown. Reported runs keep their own provenance. Missin
 unknown and an explicit zero stays zero. The journal measures execution intervals rather than
 staff presence or working hours. It starts with new events and uses the local state volume.
 
+## Decision observatory
+
+[Open the observatory](https://alebgl77.github.io/ai-factory/companion/index.html?lang=en&view=observatory).
+The public demo shares the inbox in this tab and adds two fictional historical cases.
+On a private deployment, the view uses the current reader's Workbench scope. Losing
+access clears the report. An API error never selects the offline dataset.
+
+1. Select **DEMO-104**. Compare advice only, independent human approval and a delegated
+   ERP draft on one revision. Each row uses the same scenario fingerprint. Switch from
+   **Recorded conditions** to **Missing evidence** or **Expired approval window**.
+   All three paths stop. The comparison never submits an approval or writes to the ERP.
+2. Select **Exceptions only**, then **DEMO-103**. A recorded approval can coexist with
+   an unconfirmed outcome. Check the existing operation before another attempt.
+3. Open **History** or **Evidence** on **DEMO-102** for an executed draft. Filter by
+   identifier, status or exception before exporting. Downloads cover the filtered set,
+   including cases other than the one open on screen.
+
+The simulator uses the configured profile and the proposal's recorded binding. Only a
+permitted draft can be service-eligible. This assumes a verified relay and an independent
+authorized identity. It grants no permissions. The simulation preserves existing holds,
+including pending execution and closed cases. For the static demo, the SDK generates the
+comparisons. Verify them from a source checkout with `python scripts/build_demo_policies.py --check`.
+New fictional conversations have no precomputed comparison.
+
+### Reading the cost and evidence
+
+The draft amount is a business value. The estimated agent cost is
+`(input tokens × input rate + output tokens × output rate) / 1,000,000` in EUR.
+Enter your own rates. Only the local browser demo starts with example rates of €2.50
+and €10 per million. Reloading clears custom rates. Under proxy authentication in
+`protected_demo`, the view joins only your own Workbench agent calls linked to each case,
+across revisions, within the latest 300 visible activity records over 90 UTC calendar days.
+The journal is best effort. Missing rates or incomplete usage leave the case unpriced.
+The displayed total covers priced cases only. It cannot replace a provider invoice.
+
+The CSV summarizes each case. The JSON adds decision history, policy outcomes, rate
+assumptions and SHA-256 references. Both omit messages, names, rationales and raw evidence.
+Handle exports as internal data because identifiers, business amounts and digests remain.
+When Web Crypto is available, the JSON includes a digest of the UTF-8 bytes of
+`JSON.stringify(payload)`. Otherwise `sha256` is null. To check a saved file, run this
+command with Node.js in its directory and compare the printed digest with a copy retained
+separately. A matching digest does not establish who produced the file.
+
+```sh
+node -e "const f=JSON.parse(require('node:fs').readFileSync('ai-factory-decisions.json','utf8')); const h=require('node:crypto').createHash('sha256').update(JSON.stringify(f.payload)).digest('hex'); console.log(h); process.exitCode=Number(h!==f.sha256)"
+```
+
 ## Decisions and agent conversations
 
 - Readers can consult cases and history, ask questions and give feedback. Editors,
@@ -138,6 +185,7 @@ Routes below are relative to `/api/v1/workbench`. Browser writes use same-origin
 | Method and path | Behavior |
 |---|---|
 | `GET /cases` | Read the mode, caller capabilities and prioritized cases with their proposal versions. |
+| `GET /observatory` | Read up to 100 visible cases ordered by latest event, up to 100 decisions each and the three policy simulations. Optional `limit` from 1 to 100. Check `truncated`, `history_truncated` and `activity.truncated` before using totals. |
 | `GET /encounters` | Read the case IDs, revisions and statuses of up to 100 prioritized cases with protected Workbench read access. Add `?case_id=<id>` to follow one case even when it leaves the prioritized queue. |
 | `GET /recovery` | In `protected_demo`, a trusted proxy group must grant the caller the administrator role and, where configured, global BU scope. Read up to 100 cases by ID with `limit` (default 50) and `after` (the preceding response's `next_after`). Each item contains only `case_id`, `revision` and `recovery`. |
 | `POST /events` | Submit the supported CloudEvents 1.0 subset for `crm.opportunity.won` from `crm-sim`. |
