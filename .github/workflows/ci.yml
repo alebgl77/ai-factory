@@ -304,6 +304,10 @@ jobs:
           node tests/e2e/flow-lab.mjs
       - name: Mobile Companion and QR handoff
         run: node tests/e2e/companion.mjs
+      - name: Decision history, policy replay, metering and evidence downloads
+        run: |
+          node --test tests/e2e/observatory-model.test.cjs
+          node tests/e2e/observatory.mjs
       - name: ERP approval exercise, results and keyboard replay
         run: node tests/e2e/agent-approval.mjs
 

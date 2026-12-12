@@ -7,8 +7,12 @@
   <title>Companion · AI Factory</title>
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="companion.css">
+  <link rel="stylesheet" href="observatory.css">
   <script defer src="../assets/factory-demo-decision.js"></script>
+  <script defer src="demo-policies.js"></script>
   <script defer src="demo.js"></script>
+  <script defer src="observatory-model.js"></script>
+  <script defer src="observatory.js"></script>
   <script defer src="companion.js"></script>
 </head>
 <body>
@@ -28,13 +32,14 @@
       <div>
         <p class="eyebrow" data-i18n="eyebrow">HUMAN OVERSIGHT</p>
         <h1 id="page-title" data-i18n="title">Decision desk</h1>
-        <p class="lede" data-i18n="intro">Review agent proposals, ask questions and record your decisions.</p>
+        <p class="lede" id="workspace-intro" data-i18n="intro">Review agent proposals, ask questions and record your decisions.</p>
       </div>
       <p id="connection" class="mode" role="status"></p>
     </section>
     <nav class="switcher" id="workspace-nav" aria-label="Workspace">
-      <button id="queue-tab" type="button" aria-controls="queue-view" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16l2 9v5H2v-5l2-9Zm-2 9h6l2 2h4l2-2h6"/></svg><span data-i18n="queue">Decision inbox</span><span id="queue-count" class="count" aria-hidden="true">0</span></button>
-      <button id="chat-tab" type="button" aria-controls="chat-view" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 4h18v12H9l-6 4V4Zm4 5h10m-10 3h7"/></svg><span data-i18n="chat">Agent conversation</span></button>
+      <button id="queue-tab" type="button" aria-controls="queue-view" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16l2 9v5H2v-5l2-9Zm-2 9h6l2 2h4l2-2h6"/></svg><span class="full" data-i18n="queue">Decision inbox</span><span class="compact" aria-hidden="true" data-i18n="queueShort">Inbox</span><span id="queue-count" class="count" aria-hidden="true">0</span></button>
+      <button id="chat-tab" type="button" aria-controls="chat-view" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 4h18v12H9l-6 4V4Zm4 5h10m-10 3h7"/></svg><span class="full" data-i18n="chat">Agent conversation</span><span class="compact" aria-hidden="true" data-i18n="chatShort">Conversation</span></button>
+      <button id="observatory-tab" type="button" aria-controls="observatory-view" aria-pressed="false" disabled><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 3v18h18M8 17v-6m5 6V5m5 12V8"/></svg><span data-i18n="observatory">Observatory</span></button>
     </nav>
     <p id="workspace-notice" class="notice" role="status"></p>
 
@@ -145,6 +150,7 @@
         <p id="chat-notice" class="notice" role="status"></p>
       </form>
     </section>
+    <section id="observatory-view" aria-labelledby="observatory-tab" hidden></section>
     <noscript>Enable JavaScript to open the Companion. Activez JavaScript pour ouvrir le Compagnon.</noscript>
   </main>
 </body>
