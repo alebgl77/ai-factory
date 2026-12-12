@@ -44,6 +44,7 @@ jobs:
           cp dashboard/assets/factory-portfolio.js _site/assets/factory-portfolio.js
           cp dashboard/assets/factory-assist.js _site/assets/factory-assist.js
           cp dashboard/assets/factory-ideas.js _site/assets/factory-ideas.js
+          cp dashboard/assets/factory-dashboard.css dashboard/assets/factory-visuals.js dashboard/assets/factory-console.js _site/assets/
           cp -R dashboard/exercise _site/exercise
           cp -R dashboard/companion _site/companion
           cp -R dashboard/docs _site/docs

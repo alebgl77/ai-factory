@@ -148,7 +148,7 @@ images:
     note: "Opt-in docker-compose.langfuse-v4.yml overlay; no Enterprise license key is configured."
   - service: clickhouse
     image: clickhouse/clickhouse-server
-    tag: 26.10.3.7
+    tag: 26.11.10.7
     spdx: Apache-2.0
     license: Apache-2.0
     usage: separate-service
