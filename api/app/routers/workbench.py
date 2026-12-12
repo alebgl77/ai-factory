@@ -19,10 +19,12 @@ from ai_factory_workbench import Workbench, WorkbenchError
 from ai_factory_workbench.approvals import ApprovalRelay, RelayAuthority
 from ai_factory_workbench.cyberlog import JournalError, journal_request
 from ai_factory_workbench.interface_models import CASE_ID_PATTERN, ReviewInput, SurfaceInput
+from ai_factory_workbench.observatory import observe
 from ai_factory_workbench.profiles import WorkProfile, get_profile, list_profiles
 
-from ..activity import record_workbench_activity
+from ..activity import record_workbench_activity, workbench_usage
 from ..security import AUDIT_READ, READ, Access, require
+from .shadow_ai import _check_origin
 
 CaseID = Annotated[str, Path(pattern=CASE_ID_PATTERN)]
 Comment = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
@@ -207,6 +209,29 @@ def cases(request: Request, access: Reader):
         for case in queue:
             _hide_direct_decision(case)
     return {"mode": workbench.mode, "cases": queue, "capabilities": capabilities}
+
+
+@router.get("/observatory", summary="Inspect visible decision history and compare simulated review policies")
+def observatory(request: Request, access: Reader, limit: Annotated[int, Query(ge=1, le=100)] = 100):
+    _check_origin(request)
+    pairs = request.query_params.multi_items()
+    keys = {key for key, _ in pairs}
+    if not keys <= {"limit", "lang"} or len(keys) != len(pairs):
+        raise HTTPException(422, detail="invalid_request")
+    engine = _workbench(request)
+    report = observe(engine, access.principal, _profile(request), limit=limit)
+    cases = report["cases"]
+    if cases and engine.mode == "protected_demo" and _tracks_activity(engine, access) and access.principal.user:
+        try:
+            report["activity"], usage = workbench_usage(request, access, {item["case_id"] for item in cases})
+        except (OSError, sqlite3.Error, ValueError):
+            # The journal is best effort. Never replace missing measurements with zero.
+            return report
+        for item in cases:
+            item["usage"] = usage.get(item["case_id"])
+            if item["usage"] and item["usage"]["failed"]:
+                item["exceptions"].append("advice_failed")
+    return report
 
 
 @router.get("/encounters")

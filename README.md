@@ -18,6 +18,7 @@ self-hosted stack for private pilots.
 |---|---|
 | **Agents** | Open **Projects and tasks** in the [3D demo](https://alebgl77.github.io/ai-factory/?lang=en). Expand a task to see delegated work and its token usage. |
 | **Decisions** | Review a fictional ERP draft in the [Decision Companion](https://alebgl77.github.io/ai-factory/companion/index.html?lang=en&demo_case=DEMO-104&demo_revision=1). Record a rationale and find the simulated receipt in the history. |
+| **Governance** | [Open the decision observatory](https://alebgl77.github.io/ai-factory/companion/index.html?lang=en&view=observatory). Compare three autonomy levels on the same draft, remove a required proof, then inspect costs and export the evidence. |
 | **Models** | Run a routing scenario in the [AI Flow Lab](https://alebgl77.github.io/ai-factory/docs/flow-lab.html?lang=en) and inspect the token and latency estimates. |
 
 The demo runs in the browser with fictional data and needs no provider keys. [Visual guide to the five workflows](https://alebgl77.github.io/ai-factory/docs/index.en.html#visual-tour)

@@ -9,7 +9,9 @@
       title: bilingual('Aster opportunity · prepare an order', 'Opportunité Aster · préparer une commande'),
       reason: bilingual('The CRM opportunity is marked won. Review the exact draft before the simulated ERP records it.',
         'L’opportunité CRM est gagnée. Examinez le brouillon exact avant son enregistrement dans l’ERP simulé.'),
-      action: { type: 'erp.order.create_draft', fields: { customer: 'Aster', opportunity: guided.opportunity, amount: '2 450 EUR' } },
+      action: { type: 'erp.create_draft_order', fields: { customer: 'Aster', opportunity: guided.opportunity, amount: '2 450 EUR' } },
+      amount_minor: 245000,
+      usage: { calls: 4, failed: 0, input_tokens: 18420, output_tokens: 3260, total_tokens: 21680 },
       evidence: [bilingual(`${guided.evidenceLabel.en} · ${guided.opportunity}`, `${guided.evidenceLabel.fr} · ${guided.opportunity}`),
         bilingual('ERP customer · ASTER-014', 'Client ERP · ASTER-014'),
         bilingual('Expected change · one new draft order', 'Modification prévue · une nouvelle commande brouillon')]
@@ -31,10 +33,48 @@
     }
   ];
 
+  // Only metadata leaves the inbox. New chat cases have no precomputed replay or
+  // evidence hashes. In particular, never include a message, feedback or rationale.
+  function project(item) {
+    const { id, kind, status, revision, created_at, decision = null, usage = null } = item;
+    const proof = window.FactoryDemoProofs[id];
+    const proposal_hash = proof?.proposal_hash ?? item.proposal_hash;
+    const exceptions = [];
+    if (kind === 'undocumented') exceptions.push('undocumented');
+    if (item.reconciliation_required) exceptions.push('reconciliation_required');
+    if (['rejected', 'changes_requested'].includes(status)) exceptions.push(status);
+    if (status === 'applying') exceptions.push('pending_execution');
+    if (usage?.failed) exceptions.push('advice_failed');
+    return {
+      case_id: id, kind, status, revision, created_at, proposal_hash, decision, exceptions,
+      ...(item.sample ? { sample: true } : {}),
+      evidence_count: item.evidence?.length ?? proof.evidence_hashes.length,
+      evidence_hashes: proof?.evidence_hashes ?? [],
+      receipt_hash: status === 'executed' ? proof.receipt_hash : null,
+      amount_minor: item.amount_minor ?? null, currency: item.amount_minor == null ? null : 'EUR',
+      decisions: decision ? [{ revision, proposal_hash, decision, created_at: item.decided_at }] : [],
+      history_truncated: false, usage,
+      replay: proof ? window.FactoryDemoPolicies[id][status] : null
+    };
+  }
+
   function createDemo() {
-    const cases = new Map(samples.map(item => {
+    const started = Date.now();
+    const hoursAgo = hours => new Date(started - hours * 3600000).toISOString();
+    // Historical examples stay out of the actionable inbox.
+    const archive = [
+      { id: 'DEMO-103', sample: true, kind: 'action', revision: 1, status: 'applying',
+        created_at: hoursAgo(28), decided_at: hoursAgo(25), decision: 'approve', amount_minor: 189000,
+        reconciliation_required: true,
+        usage: { calls: 3, failed: 1, input_tokens: null, output_tokens: null, total_tokens: null } },
+      { id: 'DEMO-102', sample: true, kind: 'action', revision: 1, status: 'executed',
+        created_at: hoursAgo(53), decided_at: hoursAgo(49), decision: 'approve', amount_minor: 129900,
+        usage: { calls: 2, failed: 0, input_tokens: 9310, output_tokens: 790, total_tokens: 10100 } }
+    ];
+    const cases = new Map(samples.map((item, index) => {
       const revision = item.revision ?? 1;
-      return [item.id, { ...item, status: 'waiting_review', revision, proposal_hash: `demo-${item.id}-${revision}` }];
+      return [item.id, { ...item, status: 'waiting_review', revision, created_at: hoursAgo(index + 1),
+        proposal_hash: window.FactoryDemoProofs?.[item.id]?.proposal_hash ?? `demo-${item.id}-${revision}` }];
     }));
     let sequence = 106;
     const present = (item, lang) => ({
@@ -47,6 +87,19 @@
       cases(lang) {
         return { mode: 'demo', capabilities: { can_decide: true, chat_source: 'simulation' },
           cases: [...cases.values()].map(item => present(item, lang)) };
+      },
+      observatory() {
+        const latest = item => item.decided_at ?? item.created_at;
+        const records = [...cases.values(), ...archive].sort((a, b) => latest(b).localeCompare(latest(a)));
+        const now = new Date();
+        const since = new Date(now);
+        since.setUTCDate(since.getUTCDate() - 89);
+        since.setUTCHours(0, 0, 0, 0);
+        return {
+          schema_version: 1, mode: 'static', truncated: records.length > 100,
+          activity: { view: 'own', since: since.toISOString(), until: now.toISOString(), truncated: false },
+          cases: records.slice(0, 100).map(project)
+        };
       },
       decide(id, input, lang) {
         const item = cases.get(id);
@@ -85,7 +138,7 @@
           const id = `DEMO-${++sequence}`;
           cases.set(id, {
             id, kind: strategic ? 'strategic' : 'undocumented', priority: 90, status: 'waiting_review',
-            revision: 1, proposal_hash: `demo-${id}-1`, action: null,
+            revision: 1, proposal_hash: `demo-${id}-1`, action: null, created_at: new Date().toISOString(),
             title: bilingual('Review requested in chat', 'Revue demandée dans la conversation'),
             reason: bilingual('The agent requested a human decision.', 'L’agent a demandé une décision humaine.'),
             evidence: [bilingual(input.message, input.message)]
