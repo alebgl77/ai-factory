@@ -6,6 +6,7 @@ import concurrent.futures
 import json
 import os
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ from app import activity
 from app.security import READ, Access, Principal
 from tests.test_bu_access import OPS, client as bu_client
 from tests.test_security import UNTRUSTED_PEER, build, proxy, who
+from tests.test_workbench import ROOT, opportunity
 
 API = "/api/v1/activity"
 ALICE = who("alice", "grp-editor")
@@ -227,6 +229,10 @@ def test_workbench_provenance_and_global_partition(tmp_path):
     assert rows(api, who("operator", "global-admin"), view="all")["events"] == [entry]
     assert post(api, who("alice", "global-edit"), unit="*").status_code == 422
     assert not activity.record_workbench_activity(request, access, event(action="https://raw.invalid"))
+    with closing(sqlite3.connect(api.app.state.activity.path)) as db, db:
+        db.execute("UPDATE activity_events SET payload = json_set(payload, '$.source', 'reported')")
+    assert api.get(API, headers=own).status_code == 503
+    assert rows(api, OPS)["events"] == []
 
 
 def test_storage_failure_is_generic_and_workbench_is_best_effort(tmp_path):
@@ -241,6 +247,41 @@ def test_storage_failure_is_generic_and_workbench_is_best_effort(tmp_path):
                           user="alice", groups=("grp-viewer",))
     access = Access(principal, "viewer", READ, "id", "10.0.0.5")
     assert not activity.record_workbench_activity(request, access, event())
+
+
+@pytest.mark.parametrize("changes", [
+    None,  # interrupted JSON write
+    {"raw": "private-corrupt-content"},
+    {"unit": "cc-finance"},
+    {"id": "a" * 32},
+    {"finished_at": "2026-11-03T08:58:02.250000Z", "duration_ms": 122250},
+    {"duration_ms": 0},
+    {"tokens": {"input": 5, "output": 1, "total": 3}},
+    {"source": "workbench", "supports": [None]},
+])
+def test_invalid_stored_event_is_not_returned_or_counted(tmp_path, changes):
+    api = proxy(tmp_path, workbench_mode="protected_demo")
+    case = api.post(ROOT + "/events", headers=ALICE, json=opportunity())
+    assert case.status_code == 200
+    assert post(api).status_code == 200
+    log = api.app.state.activity
+    with closing(sqlite3.connect(log.path)) as db, db:
+        payload, = db.execute("SELECT payload FROM activity_events").fetchone()
+        invalid = payload[:-1] if changes is None else json.dumps({**json.loads(payload), **changes})
+        db.execute("UPDATE activity_events SET payload = ?", (invalid,))
+
+    before = log.path.read_bytes()
+    assert rows(api, BOB)["events"] == []
+    for headers, view in ((ALICE, "own"), (ADMIN, "all")):
+        error = api.get(API, headers=headers, params={"view": view})
+        assert error.status_code == 503 and error.json() == {"detail": "activity_unavailable"}
+        assert error.headers["cache-control"] == "no-store"
+    response = api.get(ROOT + "/observatory", headers=ALICE)
+    assert response.status_code == 200 and "private-corrupt-content" not in response.text
+    report = response.json()
+    [item] = report["cases"]
+    assert item["case_id"] == case.json()["id"] and item["usage"] is None and report["activity"] is None
+    assert log.path.read_bytes() == before
 
 
 def test_read_uses_existing_storage_without_creating_schema(tmp_path):

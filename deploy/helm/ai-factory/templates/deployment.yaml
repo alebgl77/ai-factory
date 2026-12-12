@@ -137,6 +137,7 @@ spec:
             {{- end }}
             {{- with $telemetry.litellmURL }}
             - {name: LITELLM_URL, value: {{ . | quote }}}
+            - {name: FACTORY_COST_FX, value: {{ $telemetry.costFX | quote }}}
             {{- end }}
             {{- if $telemetry.litellmCredentials.existingSecret }}
             {{- include "ai-factory.secretEnv" (dict "env" "LITELLM_TELEMETRY_KEY" "secret" $telemetry.litellmCredentials.existingSecret "key" $telemetry.litellmCredentials.key) | nindent 12 }}

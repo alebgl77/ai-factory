@@ -150,10 +150,10 @@ class ActivityIn(_Input):
             raise ValueError("invalid activity interval")
         return self
 
-    def projection(self, unit: str, source: Source, now: dt.datetime) -> dict[str, Any]:
+    def projection(self, unit: str, source: Source, now: dt.datetime | None) -> dict[str, Any]:
         finish = _parse(self.finished_at)
         start = _parse(self.started_at) if self.started_at is not None else None
-        if finish > now + _CLOCK_SKEW:
+        if now is not None and finish > now + _CLOCK_SKEW:
             raise HTTPException(422, detail="invalid_activity")
         return {
             "id": self.id, "actor_type": self.actor_type, "actor_id": self.actor_id,
@@ -164,6 +164,25 @@ class ActivityIn(_Input):
             "tokens": self.tokens.projection(derive_total=source == "reported") if self.tokens is not None else None,
             "supports": [item.model_dump() for item in self.supports],
         }
+
+
+class _StoredActivity(ActivityIn):
+    source: Source
+    duration_ms: int | None
+
+    @classmethod
+    def read(cls, unit: str, event_id: str, finished_at: str, payload: str) -> dict[str, Any]:
+        # A stale or damaged payload must agree with the indexed scope and
+        # window before either the history or the observatory can use it.
+        try:
+            row = cls.model_validate_json(payload)
+        except (ValidationError, OverflowError):
+            raise sqlite3.DataError("invalid stored activity") from None
+        event = row.projection(unit, row.source, now=None)
+        if (row.id != event_id or row.finished_at != finished_at or event != row.model_dump()
+                or (unit == _GLOBAL_WORKBENCH and row.source != "workbench")):
+            raise sqlite3.DataError("inconsistent stored activity")
+        return event
 
 
 @dataclass(frozen=True)
@@ -222,7 +241,8 @@ class ActivityJournal:
         owner_filter = "owner = ? AND " if owner is not None else ""
         marks = ", ".join("?" for _ in units)
         query = f"""
-            SELECT owner, payload FROM activity_events WHERE {owner_filter}finished_at >= ? AND finished_at <= ?
+            SELECT owner, unit, id, finished_at, payload FROM activity_events
+            WHERE {owner_filter}finished_at >= ? AND finished_at <= ?
             AND unit IN ({marks})
             ORDER BY finished_at DESC, id DESC, unit ASC, owner ASC LIMIT ?
         """
@@ -233,8 +253,8 @@ class ActivityJournal:
                 return [], False
             rows = db.execute(query, params).fetchall()
         events = []
-        for subject, payload in rows[:_LIMIT]:
-            event = json.loads(payload)
+        for subject, unit, event_id, finished_at, payload in rows[:_LIMIT]:
+            event = _StoredActivity.read(unit, event_id, finished_at, payload)
             event["user_id"] = subject
             if event["actor_type"] == "user":
                 event["actor_id"] = subject
@@ -345,7 +365,7 @@ class ActivityRoute(APIRoute):
                 return await handler(request)
             except (RequestValidationError, OverflowError):
                 raise HTTPException(422, detail="invalid_activity") from None
-            except (OSError, sqlite3.Error, json.JSONDecodeError):
+            except (OSError, sqlite3.Error):
                 raise HTTPException(503, detail="activity_unavailable") from None
 
         return handle

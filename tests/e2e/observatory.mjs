@@ -19,6 +19,10 @@ async function exercise(lang, width) {
   const page = await browser.newPage({ viewport: { width, height: 850 } });
   page.setDefaultTimeout(5000);
   const errors = [];
+  await page.addInitScript(() => {
+    window.policyViolations = [];
+    document.addEventListener('securitypolicyviolation', event => window.policyViolations.push(event.effectiveDirective));
+  });
   page.on('pageerror', err => errors.push(err.message));
   await page.route(/^https?:/, route => {
     errors.push(route.request().url());
@@ -34,6 +38,8 @@ async function exercise(lang, width) {
 
   await page.goto(url.href + '?lang=' + lang + '&view=observatory');
   await page.locator('#obs-variant').waitFor();
+  const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+  assert.match(policy, /(?:^|;\s*)script-src 'self'(?:;|$)/);
   assert.equal(await page.locator('#observatory-tab').getAttribute('aria-pressed'), 'true');
   assert.match(await page.locator('#page-title').textContent(), lang === 'fr' ? /Observatoire/ : /Decision observatory/);
   assert.deepEqual(await outcomes(), ['suggestion', 'human_required', 'service_eligible']);
@@ -107,6 +113,7 @@ async function exercise(lang, width) {
   await page.locator('#obs-refresh').click();
   assert.equal(await page.locator('.obs-list button').count(), 5);
   assert.deepEqual(errors, []);
+  assert.deepEqual(await page.evaluate(() => window.policyViolations), []);
   await page.close();
 }
 

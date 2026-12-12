@@ -31,6 +31,8 @@ import re
 import statistics
 import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -167,7 +169,20 @@ BACKGROUND_TASKS: list[asyncio.Task] = []
 def _p95(values: list[float]) -> float | None:
     if len(values) < 2:
         return round(values[0], 1) if values else None
-    return round(statistics.quantiles(values, n=20)[18], 1)
+    return round(statistics.quantiles(values, n=20, method="inclusive")[18], 1)
+
+
+@contextmanager
+def _gateway_call(alias: str) -> Iterator[None]:
+    # Record the call and its outcome together, even across a summary window boundary.
+    try:
+        yield
+    except Exception:
+        COUNTERS.call_errors += 1
+        raise
+    finally:
+        COUNTERS.calls += 1
+        COUNTERS.by_alias[alias] = COUNTERS.by_alias.get(alias, 0) + 1
 
 
 def log(level: str, msg: str, **fields: Any) -> None:
@@ -182,6 +197,7 @@ class Factory:
     def __init__(self, client: httpx.AsyncClient):
         self.client = client
         self.collections: dict[str, int] = {}
+        self._collection_locks: dict[str, asyncio.Lock] = {}
         # Retrieval spans sent to Langfuse in batches (Agent Ops vector latency).
         self.spans: list[dict[str, Any]] = []
 
@@ -235,22 +251,21 @@ class Factory:
         }
 
     async def embed(self, uc: UseCase, agent: str, task_id: str, texts: list[str]) -> list[list[float]]:
-        COUNTERS.calls += 1
-        COUNTERS.by_alias["embed-default"] = COUNTERS.by_alias.get("embed-default", 0) + 1
-        resp = await self.client.post(
-            f"{LITELLM_URL}/v1/embeddings", headers=self.headers, timeout=30,
-            json={"model": "embed-default", "input": texts,
-                  "metadata": self._metadata(uc, agent, task_id, "embed")})
-        if resp.status_code != 200:
-            COUNTERS.call_errors += 1
-            raise RuntimeError(f"embeddings {resp.status_code}")
-        return [d["embedding"] for d in resp.json()["data"]]
+        with _gateway_call("embed-default"):
+            resp = await self.client.post(
+                f"{LITELLM_URL}/v1/embeddings", headers=self.headers, timeout=30,
+                json={"model": "embed-default", "input": texts,
+                      "metadata": self._metadata(uc, agent, task_id, "embed")})
+            if resp.status_code != 200:
+                raise RuntimeError(f"embeddings {resp.status_code}")
+            vectors = [d["embedding"] for d in resp.json()["data"]]
+            if len(vectors) != len(texts):
+                raise RuntimeError("unexpected embedding count")
+            return vectors
 
     async def chat(self, uc: UseCase, agent: str, task_id: str, step: str, wanted_alias: str,
                    prompt: str, max_tokens: int, stream: bool) -> str:
         alias = route_alias(uc, wanted_alias)
-        COUNTERS.calls += 1
-        COUNTERS.by_alias[alias] = COUNTERS.by_alias.get(alias, 0) + 1
         body = {
             "model": alias,
             "messages": [
@@ -264,12 +279,16 @@ class Factory:
         }
         if stream:
             body["stream_options"] = {"include_usage": True}
+        with _gateway_call(alias):
+            return await self._send_chat(body)
+
+    async def _send_chat(self, body: dict[str, Any]) -> str:
+        alias = body["model"]
         started = time.perf_counter()
-        if not stream:
+        if not body["stream"]:
             resp = await self.client.post(f"{LITELLM_URL}/v1/chat/completions", headers=self.headers,
                                           json=body, timeout=90)
             if resp.status_code != 200:
-                COUNTERS.call_errors += 1
                 raise RuntimeError(f"chat {alias} {resp.status_code}")
             COUNTERS.ttft_ms.append((time.perf_counter() - started) * 1000)
             return resp.json()["choices"][0]["message"].get("content") or ""
@@ -278,8 +297,6 @@ class Factory:
         async with self.client.stream("POST", f"{LITELLM_URL}/v1/chat/completions",
                                       headers=self.headers, json=body, timeout=90) as resp:
             if resp.status_code != 200:
-                await resp.aread()
-                COUNTERS.call_errors += 1
                 raise RuntimeError(f"chat {alias} {resp.status_code}")
             async for line in resp.aiter_lines():
                 if not line.startswith("data:"):
@@ -291,12 +308,16 @@ class Factory:
                     chunk = json.loads(payload)
                 except json.JSONDecodeError:
                     continue
+                if chunk.get("error"):
+                    raise RuntimeError(f"chat {alias} stream error")
                 for choice in chunk.get("choices") or []:
                     delta = (choice.get("delta") or {}).get("content")
                     if delta:
                         if first is None:
                             first = time.perf_counter()
                         text.append(delta)
+            else:
+                raise RuntimeError(f"chat {alias} incomplete stream")
         if first is not None:
             COUNTERS.ttft_ms.append((first - started) * 1000)
         return "".join(text)
@@ -304,12 +325,20 @@ class Factory:
     async def ensure_collection(self, uc: UseCase, agent: str, name: str) -> None:
         if name in self.collections:
             return
+        # Concurrent tasks may share an index. Only publish it after successful seeding.
+        async with self._collection_locks.setdefault(name, asyncio.Lock()):
+            if name not in self.collections:
+                self.collections[name] = await self._prepare_collection(uc, agent, name)
+
+    async def _prepare_collection(self, uc: UseCase, agent: str, name: str) -> int:
         resp = await self.client.get(f"{QDRANT_URL}/collections/{name}", timeout=10)
         if resp.status_code == 200:
             info = resp.json().get("result", {})
-            self.collections[name] = int(info.get("points_count") or 0)
-            if self.collections[name] >= QDRANT_POINTS // 2:
-                return
+            count = int(info.get("points_count") or 0)
+            if count >= QDRANT_POINTS:
+                return count
+        elif resp.status_code != 404:
+            raise RuntimeError(f"qdrant lookup {name}: {resp.status_code}")
         # Build a fictional corpus: embed titles through the gateway when possible.
         titles = [f"Fictional document {i:04d} of index {name}" for i in range(QDRANT_POINTS)]
         vectors: list[list[float]] = []
@@ -327,14 +356,14 @@ class Factory:
             if create.status_code not in (200, 409):
                 raise RuntimeError(f"qdrant create {name}: {create.status_code} {create.text[:200]}")
         points = [{"id": i, "vector": v, "payload": {"title": t, "index": name, "fictional": True}}
-                  for i, (t, v) in enumerate(zip(titles, vectors, strict=False))]
+                  for i, (t, v) in enumerate(zip(titles, vectors, strict=True))]
         for i in range(0, len(points), 100):
             up = await self.client.put(f"{QDRANT_URL}/collections/{name}/points?wait=true",
                                        json={"points": points[i:i + 100]}, timeout=60)
             if up.status_code != 200:
                 raise RuntimeError(f"qdrant upsert {name}: {up.status_code} {up.text[:200]}")
-        self.collections[name] = len(points)
         log("info", "qdrant collection ready", collection=name, points=len(points), dim=dim)
+        return len(points)
 
     async def vector_search(self, uc: UseCase, agent: str, task_id: str, query: str) -> list[str]:
         name = uc.index or f"kb-{uc.id}"
@@ -376,7 +405,6 @@ class Factory:
         agent = rng.choice(uc.agents)
         task_id = uuid.uuid4().hex
         question = rng.choice(QUESTIONS)
-        COUNTERS.tasks += 1
         try:
             if uc.task_type == "rag_qa":
                 passages = await self.vector_search(uc, agent, task_id, question)
@@ -406,6 +434,8 @@ class Factory:
             COUNTERS.task_errors += 1
             log("warn", "task failed", usecase=uc.id, agent=agent, task_type=uc.task_type,
                 error=str(exc)[:200])
+        finally:
+            COUNTERS.tasks += 1
 
 
 async def wait_ready(client: httpx.AsyncClient) -> None:
@@ -431,6 +461,8 @@ async def span_loop(factory: Factory) -> None:
 async def summary_loop(usecases: list[UseCase]) -> None:
     while True:
         await asyncio.sleep(SUMMARY_EVERY_S)
+        # At low traffic rates a healthy generator can sleep past the 120s probe deadline.
+        HEARTBEAT.touch()
         log("info", "traffic summary", window_s=SUMMARY_EVERY_S, tasks=COUNTERS.tasks,
             task_errors=COUNTERS.task_errors, calls=COUNTERS.calls,
             call_errors=COUNTERS.call_errors, by_alias=COUNTERS.by_alias,

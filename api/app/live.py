@@ -7,6 +7,7 @@ import hashlib
 import logging
 import math
 from collections import Counter, defaultdict
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable
 
@@ -119,38 +120,50 @@ def targets_from_prometheus(conns: Connectors) -> dict[str, dict[str, Any]] | No
     return out or None
 
 
+def _usage_windows(today: dt.date, days: int, tz: dt.tzinfo) -> list[tuple[dt.datetime, dt.datetime, int]]:
+    """Batch consecutive local days with the same elapsed length into one range query."""
+    midnight = dt.datetime.combine(today - dt.timedelta(days=days - 1), dt.time(), tzinfo=tz)
+    windows: list[tuple[dt.datetime, dt.datetime, int]] = []
+    for _ in range(days):
+        end = midnight + dt.timedelta(days=1)
+        seconds = int(end.timestamp() - midnight.timestamp())
+        # Prometheus evaluates at the right boundary of each increase() window.
+        if windows and windows[-1][2] == seconds:
+            windows[-1] = (windows[-1][0], end, seconds)
+        elif seconds > 0:
+            windows.append((end, end, seconds))
+        midnight = end
+    return windows
+
+
 def usage_from_prometheus(conns: Connectors, today: dt.date, days: int, tz: dt.tzinfo) -> list[dict[str, Any]] | None:
     """Daily records from the LiteLLM custom callback metrics (factory_llm_*)."""
-    end = dt.datetime.combine(today + dt.timedelta(days=1), dt.time(0, 0), tzinfo=tz)
-    start = end - dt.timedelta(days=days - 1)
-    step = 86400
+    windows = _usage_windows(today, days, tz)
+
+    def daily(group: str, metric: str) -> Iterator[dict[str, Any]]:
+        for start, end, seconds in windows:
+            span = "1d" if seconds == 86400 else f"{seconds}s"
+            query = f"sum by ({group}) (increase({metric}[{span}]))"
+            yield from conns.prometheus.query_range(query, start, end, seconds)
 
     def day_of(ts: float) -> str:
-        return (dt.datetime.fromtimestamp(ts, tz=tz) - dt.timedelta(seconds=1)).date().isoformat()
+        return dt.datetime.fromtimestamp(ts - 1, tz=tz).date().isoformat()
 
     rows: dict[tuple[str, str], dict[str, Any]] = defaultdict(lambda: {"requests": 0, "retries": 0, "tokens_in": 0,
                                                                        "tokens_out": 0, "llm_eur": 0.0,
                                                                        "_model_cost": defaultdict(float)})
-    cost = conns.prometheus.query_range("sum by (usecase, model) (increase(factory_llm_cost_eur_total[1d]))",
-                                        start, end, step)
-    tokens = conns.prometheus.query_range("sum by (usecase, direction) (increase(factory_llm_tokens_total[1d]))",
-                                          start, end, step)
-    reqs = conns.prometheus.query_range("sum by (usecase) (increase(factory_llm_requests_total[1d]))",
-                                        start, end, step)
-    if not (cost or tokens or reqs):
-        return None
-    for s in cost:
+    for s in daily("usecase, model", "factory_llm_cost_eur_total"):
         uc = str(s["metric"].get("usecase") or UNATTRIBUTED)
         for ts, v in s["values"]:
             r = rows[(day_of(ts), uc)]
             r["llm_eur"] += v
             r["_model_cost"][str(s["metric"].get("model") or "")] += v
-    for s in tokens:
+    for s in daily("usecase, direction", "factory_llm_tokens_total"):
         uc = str(s["metric"].get("usecase") or UNATTRIBUTED)
         key = "tokens_in" if s["metric"].get("direction") in ("in", "input", "prompt") else "tokens_out"
         for ts, v in s["values"]:
             rows[(day_of(ts), uc)][key] += int(round(v))
-    for s in reqs:
+    for s in daily("usecase", "factory_llm_requests_total"):
         uc = str(s["metric"].get("usecase") or UNATTRIBUTED)
         for ts, v in s["values"]:
             rows[(day_of(ts), uc)]["requests"] += int(round(v))
@@ -159,7 +172,7 @@ def usage_from_prometheus(conns: Connectors, today: dt.date, days: int, tz: dt.t
         mc = r.pop("_model_cost")
         model = max(mc, key=lambda m: mc[m]) if mc else None
         out.append({"date": d, "usecase": uc, "model_alias": model or None, **r})
-    return out if any(r["llm_eur"] or r["requests"] or r["tokens_in"] for r in out) else None
+    return out if any(r["llm_eur"] or r["requests"] or r["tokens_in"] or r["tokens_out"] for r in out) else None
 
 
 def collect_live(conns: Connectors, sources: dict[str, bool], *, today: dt.date, now: dt.datetime, days: int,

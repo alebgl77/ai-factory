@@ -96,9 +96,11 @@ de l'API :
   produite par `caddy hash-password`) ; le nom d'utilisateur est transmis à l'API.
 - `sso` : OpenID Connect via oauth2-proxy (MIT, profil `sso`), configurable pour Microsoft Entra
   ID, Okta, Google Workspace, Keycloak ou tout fournisseur OIDC (exemples dans `.env.example`).
-  Flux « authorization code » avec PKCE `S256` ; session dans un cookie chiffré `__Host-`,
-  `Secure`, `HttpOnly`, `SameSite=Lax`, 8 heures par défaut ; filtres optionnels par domaine
-  d'e-mail et par groupe (`SSO_EMAIL_DOMAINS`, `SSO_ALLOWED_GROUPS`). Les pages sans session sont
+  Le proxy utilise PKCE `S256` et vérifie le nonce OIDC. Testez la connexion avec votre fournisseur
+  avant déploiement. La journalisation des requêtes du proxy est désactivée. Le cookie de session
+  chiffré `__Host-` utilise `Secure`, `HttpOnly` et `SameSite=Lax`. Il expire après huit heures par défaut.
+  Vous pouvez filtrer les accès par domaine d’adresse électronique et par groupe
+  (`SSO_EMAIL_DOMAINS`, `SSO_ALLOWED_GROUPS`). Les pages sans session sont
   redirigées vers le fournisseur, les appels d'API reçoivent un simple 401. oauth2-proxy refuse de
   démarrer sans configuration valide, et le bord répond alors 502 (échec fermé).
 
@@ -482,7 +484,9 @@ un GPU accessible par DNS privé, passez `--private-gpu-host HOST` au précontr�
 exact. Vérifiez la résolution DNS et les règles de sortie sur la cible.
 
 Le JSON rendu peut contenir des secrets. Passez-le directement au script sans le consigner ni
-le stocker. Le précontrôle exige de désactiver le mode démo, le Workbench et le profil `sim`.
+le stocker. Désactivez le mode démo et le profil `sim`. Le précontrôle accepte le Workbench en mode
+`off` ou en mode `portfolio` avec audit des décisions. Il vérifie les paramètres du proxy OAuth2,
+les groupes et le seuil de confidentialité de Shadow AI, ainsi que le taux de conversion partagé avec LiteLLM.
 Il rejette les modes réseau non autorisés et les destinations GPU de simulation ou sur IP
 publique. Vérifiez aussi TLS, l'identité, le trafic sortant réel et la reprise sur le tenant cible.
 [Revue de sécurité entreprise](../ENTERPRISE_SECURITY_REVIEW.md)

@@ -400,20 +400,20 @@ const ROOM = RES.R1;
 const SECURE_ZONE = 'closed'; // the only place where sensitive data classes may be processed
 const agree = (r, w) => (r.g === 'f' ? w + 'e' : w);
 const AVAILABILITY_LABELS = {
-  free: ['Free', 'Libre'], busy: ['Occupied', 'Occupé'],
+  // A scoped schedule can omit bookings held by another business unit.
+  get free() { return Remote.private ? ['To check', 'À vérifier'] : ['Free', 'Libre']; },
+  busy: ['Occupied', 'Occupé'],
   soon: ['Arrival within 30 min', 'Arrivée sous 30 min'], later: ['Booked later', 'Réservé plus tard'],
 };
 function shortState(r, state) {
-  if (state === 'free') return 'Libre';
-  if (state === 'busy') return agree(r, 'Occupé');
   if (state === 'soon') return '< 30 min';
-  return agree(r, 'Réservé');
+  if (state === 'later') return ui('Booked', agree(r, 'Réservé'));
+  return stateWord(r, state);
 }
 function stateWord(r, state) {
-  if (state === 'free') return 'Libre';
-  if (state === 'busy') return agree(r, 'Occupé');
-  if (state === 'soon') return 'Arrivée sous 30 min';
-  return agree(r, 'Réservé') + ' plus tard';
+  if (state === 'busy') return ui('Occupied', agree(r, 'Occupé'));
+  if (state === 'later') return ui('Booked later', agree(r, 'Réservé') + ' plus tard');
+  return ui(...AVAILABILITY_LABELS[state]);
 }
 
 /* Lifecycle of a use case */
@@ -614,6 +614,8 @@ const Remote = {
   enablePrivate() {
     if (this.private) return;
     this.private = true;
+    $('app').dataset.scoped = '';
+    $('resetBtn').hidden = true;
     this.clearPrivate();
     try { localStorage.removeItem(STORE_KEY); localStorage.removeItem(STORE_KEY + '.backup'); } catch (e) {}
   },
@@ -651,12 +653,15 @@ const Remote = {
       const token = this.private ? { view_token: this.token } : {};
       const r = await apiFetch('/spaces/state', { method: 'PUT', body: JSON.stringify({ version: this.version, state: Store.d, ...token }) });
       if (epoch !== this.epoch) { this.saving = false; return; }
-      if (r.ok && r.body) {
+      if (r.ok && r.body && (!this.private || (r.body.scope && r.body.view_token && this.payload(r.body)))) {
         this.version = r.body.version ?? this.version + 1;
         if (this.private) {
           this.access = r.body.scope;
           this.token = r.body.view_token;
-          if (!this.queued) this.adoptPrivate(r.body);
+          if (!this.queued) {
+            this.adoptPrivate(r.body);
+            toast(ui('Schedule saved.', 'Planning enregistré.'));
+          }
           refresh();
         }
       } else if (this.private) {
@@ -772,8 +777,8 @@ const PALETTE = {
   },
 };
 const STATUS_HEX = {
-  light: { free: '#16a34a', busy: '#dc2626', soon: '#ea8a0c', later: '#2563eb' },
-  dark: { free: '#22c55e', busy: '#f05252', soon: '#f59e0b', later: '#4f8ff7' },
+  light: { get free() { return Remote.private ? '#64748b' : '#16a34a'; }, busy: '#dc2626', soon: '#ea8a0c', later: '#2563eb' },
+  dark: { get free() { return Remote.private ? '#94a3b8' : '#22c55e'; }, busy: '#f05252', soon: '#f59e0b', later: '#4f8ff7' },
 };
 const effTheme = () => document.documentElement.getAttribute('data-theme') || (mqDark.matches ? 'dark' : 'light');
 
@@ -2751,7 +2756,7 @@ function povKeyDown(e) {
 function updateScene(sn, force = false) {
   if (!renderer || !VIS.D1) return;
   labelRenderer.domElement.classList.toggle('lens', S.lens !== 'status');
-  const theme = effTheme(), SH = STATUS_HEX[theme];
+  const theme = effTheme();
   for (const r of RESOURCES) {
     const v = VIS[r.id], st = sn.res[r.id], lc = lensColor(r, st, sn, theme);
     v.state = S.lens === 'status' ? st.state : 'lens'; v.target.set(lc);
@@ -2772,7 +2777,7 @@ function updateScene(sn, force = false) {
     else if (st.state === 'soon' || st.state === 'later') { if (r.type === 'desk') who = shortName(e.name); when = fmt(b.start); }
     if (S.lens === 'uc') when = st.state === 'busy' ? (UC[b.ucId]?.code || 'Interne') : '';
     else if (S.lens === 'heat') when = `${Math.round(usageOfDay(r.id, sn.date) * 100)}%`;
-    const key = S.lens + '|' + lc + '|' + st.state + '|' + who + '|' + when;
+    const key = language + '|' + S.lens + '|' + lc + '|' + st.state + '|' + who + '|' + when;
     if (key !== v.labelKey) {
       v.labelKey = key; v.el.dataset.st = S.lens === 'status' ? st.state : 'lens'; v.el.style.setProperty('--lc', lc);
       v.el.firstChild.innerHTML = `<i class="dot"></i><b>${esc(r.short)}</b>${who ? `<span class="who">${esc(who)}</span>` : ''}${when ? `<span class="when">${esc(when)}</span>` : ''}`;
@@ -2839,7 +2844,8 @@ function drawRoomScreen(st, sn) {
     g.fillStyle = '#fff'; g.font = font(700, 42); g.fillText('War Room', 34, 120);
     g.fillStyle = 'rgba(255,255,255,.7)'; g.font = font(500, 22);
     const lbl = b && (b.note || b.project);
-    g.fillText(b ? `Prochaine réunion ${fmt(b.start)}${lbl ? ' · ' + lbl : ''}` : 'Libre pour le reste de la journée', 34, 162, W - 68);
+    g.fillText(b ? `${ui('Next meeting', 'Prochaine réunion')} ${fmt(b.start)}${lbl ? ' · ' + lbl : ''}`
+      : Remote.private ? ui('Availability unconfirmed', 'Disponibilité à vérifier') : ui('Free for the rest of the day', 'Libre pour le reste de la journée'), 34, 162, W - 68);
     g.fillStyle = 'rgba(255,255,255,.35)'; g.font = font(500, 16); g.fillText('6 places · écran visio', 34, 300);
   }
   screenTex.needsUpdate = true;
@@ -3025,9 +3031,16 @@ function recommendations(sn) {
   const nowM = sn.date < today ? Infinity : sn.date === today ? nowMin() : -Infinity;
   const pres = days.map(d => ({ d, n: new Set(Store.day(d).map(b => b.employeeId)).size }));
   const best = pres.reduce((a, b) => (b.n > a.n ? b : a), pres[0]), bestPast = best.d < today;
-  if (best.n >= Math.ceil(N / 2)) recs.push({ kind: 'team', key: 'team', icon: 'users', title: `${bestPast ? 'Jour le plus fréquenté' : 'Jour d’équipe'} : ${dayName(best.d).toLowerCase()} ${shortDate(best.d)}`,
+  if (N && best.n >= Math.ceil(N / 2)) recs.push({ kind: 'team', key: 'team', icon: 'users', title: `${bestPast ? 'Jour le plus fréquenté' : 'Jour d’équipe'} : ${dayName(best.d).toLowerCase()} ${shortDate(best.d)}`,
     text: `${best.n}/${N} collaborateurs sur site${bestPast ? '.' : ' — à privilégier pour les rituels transverses (comité, démos).'}`,
     action: best.d !== sn.date ? { label: 'Afficher ce jour', type: 'goto', date: best.d } : null });
+  // Hidden bookings make free slots and low occupancy impossible to infer.
+  if (Remote.private) {
+    recs.unshift({ kind: 'info', key: 'scope', icon: 'info', title: ui('Scoped schedule', 'Planning filtré'),
+      text: ui('Only visible bookings count here. The server checks availability when you book a space.',
+        'Les calculs portent sur les réservations visibles. Le serveur vérifie la disponibilité lors de la réservation.') });
+    return recs;
+  }
   // War Room proposals: sensitive squads first, distinct slots, at most 2 cards
   const taken = [], room = [];
   const ranked = squadsOf(sn).slice().sort((a, b) => (b.uc.sensitive ? 1 : 0) - (a.uc.sensitive ? 1 : 0) || b.best / (b.size || 1) - a.best / (a.size || 1));
@@ -3107,6 +3120,7 @@ function renderPilot(sn) {
 function runRec(rec) {
   const a = rec?.action; if (!a) return;
   if (a.type === 'goto') { const t = timeForDay(a.date); stopPlay(); S.live = false; changeDay(a.date, t); return; }
+  if (Remote.private) return;
   if (a.type === 'book') {
     if (S.date < todayISO() || (S.date === todayISO() && a.slot[1] <= nowMin())) { toast('Créneau passé : réservation non créée'); refresh(); return; }
     const st = squadsOf(snap).find(x => x.uc.id === a.uc); if (!st) return;
@@ -3253,8 +3267,7 @@ function selectConsole(key) {
   activityView = null;
   portfolioView = null;
   ideasView = null;
-  shadowView = key === 'shadow' ? { status: apiReachable() ? 'loading' : 'demo', filters: {}, revision: 0, draft: { tool: '', status: 'reviewing', alternative: '' } } : null;
-  if (shadowView?.status === 'loading') void loadShadow(shadowView);
+  shadowView = key === 'shadow' ? startShadow() : null;
 }
 function openConsole(key) {
   key = CONSOLE_SECTIONS[key]?.alias || key;
@@ -3884,11 +3897,31 @@ async function writePortfolio(view, change) {
   }
 }
 
+const emptyShadowDraft = () => ({ tool: '', status: 'reviewing', alternative: '' });
+function startShadow(offline = false) {
+  const status = !apiReachable() ? 'demo' : offline ? 'error' : 'loading';
+  const view = { status, filters: {}, revision: 0, draft: emptyShadowDraft() };
+  if (status === 'loading' && !document.hidden) void loadShadow(view);
+  return view;
+}
+function resetProtectedShadow(offline = false) {
+  if (!shadowView || shadowView.status === 'demo') return;
+  // The aggregate response has no viewer ID. Drop drafts and detach late replies with the old view.
+  shadowView = startShadow(offline);
+  renderConsole();
+}
 async function loadShadow(view, clearNotice = false) {
-  const r = await apiFetch('/shadow-ai');
-  if (shadowView !== view) return;
+  const request = {};
+  view.pending = request;
+  const r = await apiFetch('/shadow-ai', { mode: 'same-origin', redirect: 'error' });
+  if (shadowView !== view || view.pending !== request) return;
+  view.pending = null;
   const data = r.body;
   const valid = r.ok && data && Number.isSafeInteger(data.privacy_threshold) && ['team_usage', 'adoption', 'policies', 'proposals'].every(k => Array.isArray(data[k]));
+  // An unchanged background read must not replace the input (and its cursor) while typing.
+  if (!view.busy && valid && view.data && JSON.stringify(view.data) === JSON.stringify(data)) return;
+  if (!valid || data.capabilities?.propose !== true) view.draft = emptyShadowDraft();
+  if (!valid) { view.filters = {}; view.notice = null; }
   view.data = valid ? data : null;
   view.status = valid ? 'ready' : r.status === 404 ? 'off' : r.status === 401 || r.status === 403 ? 'blocked' : 'error';
   view.busy = false;
@@ -3899,12 +3932,13 @@ function repaintShadow() { shadowView.revision++; renderConsole(); }
 async function shadowMutation(path, payload) {
   const view = shadowView;
   if (!view || view.status !== 'ready' || view.busy) return;
+  view.pending = null; // A background read started before this mutation is obsolete.
   view.busy = true;
   view.notice = ['Saving…', 'Enregistrement…'];
   repaintShadow();
-  const r = await apiFetch(path, { method: 'POST', body: JSON.stringify(payload) });
+  const r = await apiFetch(path, { method: 'POST', body: JSON.stringify(payload), mode: 'same-origin', redirect: 'error' });
   if (shadowView !== view) return;
-  if (r.ok && path.endsWith('/proposals')) view.draft = { tool: '', status: 'reviewing', alternative: '' };
+  if (r.ok && path.endsWith('/proposals')) view.draft = emptyShadowDraft();
   view.notice = r.ok ? ['Saved.', 'Enregistré.'] : r.status === 409 ? ['The policy changed. Review the updated state before retrying.', 'La politique a changé. Vérifiez l’état actualisé avant de réessayer.'] : r.status === 403 ? ['This action requires a different authorized approver.', 'Cette action requiert une autre personne habilitée.'] : ['Unable to confirm the action. Review the updated state before retrying.', 'Action non confirmée. Vérifiez l’état actualisé avant de réessayer.'];
   await loadShadow(view);
 }
@@ -4095,7 +4129,11 @@ function applySnapshot(next, source, lang) {
   const roster = new Set(EMPLOYEES.map(e => e.id));
   const useCaseIds = new Set(USE_CASES.map(u => u.id));
   const languageChanged = lang !== language;
-  if (encounter.source === 'workbench' && SNAP?.meta?.business_view !== next?.meta?.business_view) closeEncounter();
+  const scopeChanged = SNAP?.meta?.business_view !== next?.meta?.business_view;
+  if (scopeChanged) {
+    if (encounter.source === 'workbench') closeEncounter();
+    resetProtectedShadow();
+  }
   SNAP = next;
   SNAP_SOURCE = source;
   if (languageChanged) {
@@ -4104,7 +4142,7 @@ function applySnapshot(next, source, lang) {
     Prefs.save();
   }
   initDomain(SNAP);
-  if (languageChanged) renderLegend();
+  if (languageChanged || scopeChanged) renderLegend();
   // The deployed catalogue can differ from the demo. Reconcile the in-memory planning copy
   // before drawing against the new IDs, without writing it to the browser or server.
   const idsChanged = roster.size !== EMPLOYEES.length || EMPLOYEES.some(e => !roster.has(e.id)) ||
@@ -4144,8 +4182,10 @@ async function pollSnapshot(force = false, lang = pendingSnapshotLanguage || lan
       if (changedView || (!Remote.saving && !Remote.timer)) {
         const body = await Remote.pull();
         if (request !== snapshotRequest) return;
+        // The signed booking view binds the user, grants, catalogue and schedule version.
+        const previousToken = Remote.token;
         Remote.adoptPrivate(body); refresh();
-        if (S.selected) resetForm();
+        if (S.selected && (!Remote.token || Remote.token !== previousToken)) resetForm();
       }
       restoreProtectedView();
     } else if (Remote.private) {
@@ -4175,10 +4215,11 @@ function changeLanguage(lang) {
    ===================================================================== */
 function statusOfResText(r, st) {
   const b = st.booking, e = b && Store.emp(b.employeeId);
-  if (st.state === 'busy') return `${e ? shortName(e.name) + ' · ' : ''}jusqu'à ${fmt(b.end)}`;
-  if (st.state === 'soon') return `${e ? shortName(e.name) + ' · ' : ''}dès ${fmt(b.start)}`;
-  if (st.state === 'later') return `Réservation à ${fmt(b.start)}`;
-  return Remote.private ? ui('Availability is scoped', 'Disponibilité selon le périmètre') : st.list.length ? 'Libre jusqu’à la fin de journée' : 'Aucune réservation';
+  if (st.state === 'busy') return `${e ? shortName(e.name) + ' · ' : ''}${ui('until', "jusqu'à")} ${fmt(b.end)}`;
+  if (st.state === 'soon') return `${e ? shortName(e.name) + ' · ' : ''}${ui('from', 'dès')} ${fmt(b.start)}`;
+  if (st.state === 'later') return `${ui('Booked at', 'Réservation à')} ${fmt(b.start)}`;
+  if (Remote.private) return ui('Only scoped bookings shown', 'Réservations visibles uniquement');
+  return st.list.length ? ui('Free for the rest of the day', 'Libre jusqu’à la fin de journée') : ui('No bookings', 'Aucune réservation');
 }
 const cssVar = st => `var(--${st})`;
 const dayScope = () => S.date === todayISO() ? ui('today', "aujourd'hui") : ui('that day', 'ce jour');
@@ -4219,14 +4260,16 @@ function renderKpis(sn) {
   for (const r of DESKS) c[sn.res[r.id].state]++;
   const seg = ['free', 'soon', 'later', 'busy'].map(s => c[s] ? `<i style="--c:${cssVar(s)};width:${(c[s] / DESKS.length) * 100}%" title="${c[s]} ${ui(...AVAILABILITY_LABELS[s])}"></i>` : '').join('');
   const reservedFree = c.soon + c.later;
+  const deskHint = Remote.private ? ui('Only bookings in your scope are shown.', 'Seules les réservations de votre périmètre sont visibles.')
+    : ui(`${c.busy} occupied, ${reservedFree} free until booked`, `${pl(c.busy, 'occupé')}, ${pl(reservedFree, 'libre')} jusqu’à leur réservation`);
   $('kpiDesks').innerHTML = `
-    <div class="kpi-label">${icon('desk')}${ui('Free desks', 'Postes libres')}</div>
+    <div class="kpi-label">${icon('desk')}${Remote.private ? ui('Desks to check', 'Postes à vérifier') : ui('Free desks', 'Postes libres')}</div>
     <div class="kpi-row"><div class="kpi-value">${c.free}<small>/ ${DESKS.length}</small></div><div class="stack" aria-hidden="true">${seg}</div></div>
-    <div class="kpi-sub" title="${ui(`${c.busy} occupied, ${reservedFree} free until booked`, `${pl(c.busy, 'occupé')}, ${pl(reservedFree, 'libre')} jusqu’à leur réservation`)}">${ui(`${c.busy} occupied · ${reservedFree} booked`, `${pl(c.busy, 'occupé')} · ${pl(reservedFree, 'réservé')}`)}</div>`;
+    <div class="kpi-sub" title="${deskHint}">${ui(`${c.busy} occupied · ${reservedFree} booked`, `${pl(c.busy, 'occupé')} · ${pl(reservedFree, 'réservé')}`)}</div>`;
   $('kpiBooths').innerHTML = `<div class="kpi-label">${icon('phone')}Focus pods</div>` + BOOTHS.map(r => {
     const st = sn.res[r.id];
     const w = st.state === 'busy' ? ui('Occupied', agree(r, 'Occupé'))
-      : st.state === 'free' ? ui('Free', 'Libre') : ui('Booked', agree(r, 'Réservé'));
+      : st.state === 'free' ? ui(...AVAILABILITY_LABELS.free) : ui('Booked', agree(r, 'Réservé'));
     const tm = st.state === 'busy' ? `→ ${fmt(st.until)}` : st.state === 'free' ? '' : fmt(st.booking.start);
     const txt = st.state === 'free' ? w : `<em class="kl">${w} </em>${tm}`;
     return `<div class="srow" data-st="${st.state}" title="${esc(r.name)} — ${esc(w)}${tm ? ' ' + esc(tm) : ''}"><i class="dot" style="--c:${cssVar(st.state)}"></i><b>${esc(r.short)}</b><span>${txt}</span></div>`;
@@ -4234,9 +4277,10 @@ function renderKpis(sn) {
   const rs = sn.res.R1, rb = rs.booking;
   const meetingName = booking => esc(booking.note || booking.project || ui('Meeting', 'Réunion'));
   const rtxt = rs.state === 'busy' ? `${meetingName(rb)} → ${fmt(rb.end)}`
-    : rs.state === 'free' ? ui('Free', 'Libre') : ui(`Meeting at ${fmt(rb.start)}`, `Réunion à ${fmt(rb.start)}`);
+    : rs.state === 'free' ? ui(...AVAILABILITY_LABELS.free) : ui(`Meeting at ${fmt(rb.start)}`, `Réunion à ${fmt(rb.start)}`);
   const nx = rs.state === 'busy' ? rs.list.find(b => b.start >= rb.end) : null;
-  const nextTxt = rs.state === 'busy' ? (nx ? `${ui('Next', 'Suivante')} ${fmt(nx.start)} · ${meetingName(nx)}` : ui('Free afterwards', 'Puis libre'))
+  const afterwards = Remote.private ? ui('No later booking visible', 'Aucune autre réservation visible') : ui('Free afterwards', 'Puis libre');
+  const nextTxt = rs.state === 'busy' ? (nx ? `${ui('Next', 'Suivante')} ${fmt(nx.start)} · ${meetingName(nx)}` : afterwards)
     : rb ? meetingName(rb) : `${ui(`${rs.list.length} meeting${rs.list.length === 1 ? '' : 's'}`, pl(rs.list.length, 'réunion'))} ${dayScope()}`;
   $('kpiRoom').innerHTML = `<div class="kpi-label">${icon('video')}War Room</div>
     <div class="srow" data-st="${rs.state}"><i class="dot" style="--c:${cssVar(rs.state)}"></i><span style="color:var(--text)">${rtxt}</span></div>
@@ -4287,7 +4331,7 @@ function renderTeam(sn) {
     html += `<div class="grp"><div class="grp-h">${title}<em>${list.length}</em></div><ul class="plist">`;
     for (const e of list) {
       const p = sn.people[e.id], l = personLine(e, p);
-      const toggle = p.kind === 'remote' ? `<button type="button" class="mini" data-flag="${esc(e.id)}" title="${esc(ui(`Mark ${e.name} as on leave for this day`, `Marquer ${e.name} en congé ce jour`))}">${ui('Set leave', 'Congé')}</button>`
+      const toggle = Remote.private ? '' : p.kind === 'remote' ? `<button type="button" class="mini" data-flag="${esc(e.id)}" title="${esc(ui(`Mark ${e.name} as on leave for this day`, `Marquer ${e.name} en congé ce jour`))}">${ui('Set leave', 'Congé')}</button>`
         : p.kind === 'off' ? `<button type="button" class="mini" data-flag="${esc(e.id)}" title="${esc(ui(`Mark ${e.name} as remote again`, `Repasser ${e.name} en télétravail`))}">${ui('Set remote', 'Télétravail')}</button>` : '';
       html += `<li class="prow"><button type="button" class="pbtn" data-emp="${esc(e.id)}" title="${esc(e.role)}">
         <span class="avatar${p.kind === 'onsite' ? '' : ' dim'}" data-emp="${esc(e.id)}" style="--c:${esc(e.color)}" data-on="${p.kind === 'onsite' ? 1 : 0}">${esc(initials(e.name))}</span>
@@ -4304,7 +4348,8 @@ function renderSpaces(sn) {
   for (const [zone, title] of ZONE_ORDER) {
     const list = RESOURCES.filter(r => r.zone === zone);
     const free = list.filter(r => sn.res[r.id].state === 'free').length;
-    html += `<div class="grp"><div class="grp-h">${title}<em>${free} libre${free > 1 ? 's' : ''}</em></div><ul class="plist">`;
+    const count = Remote.private ? ui(`${free} unconfirmed`, `${free} à vérifier`) : ui(`${free} free`, `${free} libre${free > 1 ? 's' : ''}`);
+    html += `<div class="grp"><div class="grp-h">${title}<em>${count}</em></div><ul class="plist">`;
     for (const r of list) {
       const st = sn.res[r.id];
       html += `<li><button type="button" class="srow-btn${S.selected === r.id ? ' is-sel' : ''}" data-res="${r.id}" data-st="${st.state}">
@@ -4463,7 +4508,8 @@ function renderDrawerInfo(sn) {
   const what = b && (r.type === 'room' ? b.note || b.project : b.project);
   if (st.state === 'busy') detail = `${esc(e?.name)} · ${fmt(b.start)}–${fmt(b.end)}${what ? ' · ' + esc(what) : ''}`;
   else if (st.state === 'soon' || st.state === 'later') detail = `Prochaine réservation : ${esc(e?.name)} à ${fmt(b.start)}${what ? ' · ' + esc(what) : ''}`;
-  else detail = st.list.length ? 'Plus aucune réservation après cette heure.' : 'Aucune réservation ce jour.';
+  else if (Remote.private) detail = ui('Only bookings in your scope are shown.', 'Seules les réservations de votre périmètre sont visibles.');
+  else detail = st.list.length ? ui('No later bookings.', 'Plus aucune réservation après cette heure.') : ui('No bookings this day.', 'Aucune réservation ce jour.');
   const ds = $('dStatus'); ds.style.setProperty('--c', cssVar(st.state)); ds.dataset.st = st.state;
   let portrait = '';
   if (demoPortraits() && st.state === 'busy' && r.type !== 'room' && e) {
@@ -4483,7 +4529,9 @@ function renderDrawerInfo(sn) {
   g += `<i class="g-cur" style="left:${clamp(pct(sn.t), 0, 100)}%"></i>`;
   setHTMLKeepFocus($('dGantt'), g);
   // list
-  const html = !st.list.length ? '<li class="empty">Aucune réservation ce jour — utilisez le formulaire ci-dessous.</li>' : st.list.map(x => {
+  const empty = Remote.private ? ui('No visible bookings this day.', 'Aucune réservation visible ce jour.')
+    : ui('No bookings this day. Use the form below.', 'Aucune réservation ce jour — utilisez le formulaire ci-dessous.');
+  const html = !st.list.length ? `<li class="empty">${empty}</li>` : st.list.map(x => {
     const em = Store.emp(x.employeeId), active = x.start <= sn.t && sn.t < x.end;
     const extra = [];
     if (x.project) extra.push(esc(x.project));
@@ -4689,14 +4737,17 @@ function submitForm(ev) {
   }
   const name = Store.emp(d.employeeId).name;
   if (Store.dayFlag(d.date, d.employeeId) === 'off') delete Store.d.dayStatus[d.date][d.employeeId];
-  if (editing) { Store.update(S.editingId, d); toast(`Réservation mise à jour · ${name}`); }
-  else { Store.add(d); toast(`${r.name} réservé${r.g === 'f' ? 'e' : ''} pour ${name} · ${fmt(d.start)}–${fmt(d.end)}`); }
+  if (editing) { Store.update(S.editingId, d); bookingNotice(`Réservation mise à jour · ${name}`); }
+  else { Store.add(d); bookingNotice(`${r.name} réservé${r.g === 'f' ? 'e' : ''} pour ${name} · ${fmt(d.start)}–${fmt(d.end)}`); }
   S.editingId = null;
   refresh();
   resetForm();
 }
 
 /* ---------- Toast ---------- */
+function bookingNotice(localMessage) {
+  toast(Remote.private ? ui('Saving schedule…', 'Enregistrement du planning…') : localMessage);
+}
 let toastTimer = null;
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.classList.add('show');
@@ -4809,8 +4860,8 @@ function bindUI() {
   window.addEventListener('pagehide', () => {
     closeAssist(false);
     encounter.follower?.stop();
-    if ((consoleKey === 'activity' && activityView?.source === 'api') || (consoleKey === 'portfolio' && portfolioView?.source === 'api')
-      || (consoleKey === 'ideas' && ideasView?.source === 'api')) closeConsole();
+    if ((consoleKey === 'shadow' && apiReachable()) || (consoleKey === 'activity' && activityView?.source === 'api')
+      || (consoleKey === 'portfolio' && portfolioView?.source === 'api') || (consoleKey === 'ideas' && ideasView?.source === 'api')) closeConsole();
   });
   $('viewTop').addEventListener('click', () => setView('top'));
   $('viewLabels').addEventListener('click', () => {
@@ -4827,6 +4878,7 @@ function bindUI() {
   let resetArm = null;
   const disarm = () => { reset.classList.remove('confirm'); reset.innerHTML = icon('reset'); reset.setAttribute('aria-label', RESET_LABEL); resetArm = null; };
   reset.addEventListener('click', () => {
+    if (Remote.private) return;
     if (!resetArm) {
       reset.classList.add('confirm'); reset.textContent = 'Confirmer ?';
       reset.setAttribute('aria-label', 'Confirmer la réinitialisation des données');
@@ -4952,6 +5004,7 @@ function bindUI() {
   $('teamPanel').addEventListener('click', e => {
     const fl = e.target.closest('[data-flag]');
     if (fl) {
+      if (Remote.private) return;
       const id = fl.dataset.flag, cur = Store.dayFlag(S.date, id);
       Store.setDayFlag(S.date, id, cur === 'off' ? null : 'off');
       toast(`${Store.emp(id).name} : ${cur === 'off' ? 'télétravail' : 'en congé'} (${dayWord(S.date).toLowerCase()})`);
@@ -5000,10 +5053,10 @@ function bindUI() {
     const en = e.target.closest('[data-end]');
     if (en) {
       if (!S.live) return;
-      const b = Store.get(en.dataset.end); if (!b) return;
+      const b = Store.get(en.dataset.end); if (!b || !Remote.canEdit(b.id)) return;
       const cut = Math.max(b.start, Math.floor(nowMin() / 5) * 5);
       if (cut - b.start < 5) Store.remove(b.id); else Store.update(b.id, { end: cut });
-      toast(`${RES[b.resourceId].name} libéré${RES[b.resourceId].g === 'f' ? 'e' : ''} à ${fmt(cut)}`);
+      bookingNotice(`${RES[b.resourceId].name} libéré${RES[b.resourceId].g === 'f' ? 'e' : ''} à ${fmt(cut)}`);
       if (S.editingId === b.id) S.editingId = null;
       refresh();
       if (!S.editingId) resetForm();
@@ -5024,7 +5077,7 @@ function bindUI() {
       }
       const id = del.dataset.del, n = Store.d.bookings.length;
       Store.remove(id);
-      if (Store.d.bookings.length < n) toast('Réservation supprimée');
+      if (Store.d.bookings.length < n) bookingNotice('Réservation supprimée');
       if (S.editingId === id) S.editingId = null;
       $('dList').__html = null;
       refresh();
@@ -5069,6 +5122,7 @@ function bindUI() {
       POV.keys.clear();
     } else scheduleSceneFrame();
     closeAssist(false);
+    resetProtectedShadow();
     if (consoleKey === 'activity' && activitySource() === 'api') { activityView = null; renderConsole(); }
     if (consoleKey === 'portfolio' && portfolioView?.source === 'api') { portfolioView = null; renderConsole(); }
     if (consoleKey === 'ideas' && ideasView?.source === 'api') { ideasView = null; renderConsole(); }
@@ -5076,13 +5130,18 @@ function bindUI() {
   });
   window.addEventListener('offline', () => {
     closeAssist(false);
+    resetProtectedShadow(true);
     if (consoleKey === 'activity' && activityView?.source === 'api') { activityView = null; renderConsole(); }
     if (consoleKey === 'portfolio' && portfolioView?.source === 'api') { portfolioView = null; renderConsole(); }
     if (consoleKey === 'ideas' && ideasView?.source === 'api') { ideasView = null; renderConsole(); }
   });
-  window.addEventListener('online', () => { if (consoleKey === 'ideas' && ideasView?.source !== 'demo') renderConsole(); });
+  window.addEventListener('online', () => {
+    if (shadowView?.status === 'error') resetProtectedShadow();
+    if (consoleKey === 'ideas' && ideasView?.source !== 'demo') renderConsole();
+  });
   // The proxy identity can change independently of the current booking view.
   setInterval(() => {
+    if (!document.hidden && shadowView?.status === 'ready' && !shadowView.busy && !shadowView.pending) void loadShadow(shadowView);
     if (!document.hidden && consoleKey === 'activity' && activityView?.source === 'api' && activityView.status === 'ready') reloadActivity(activityView);
     if (!document.hidden && consoleKey === 'portfolio' && portfolioView?.source === 'api' && portfolioView.status === 'ready'
         && !portfolioView.pending && !portfolioView.editor) void readPortfolio(portfolioView);

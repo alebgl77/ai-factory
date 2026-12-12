@@ -50,6 +50,117 @@ async function checkNarrow(page) {
 
 const caseList = cases => ({ json: { mode: 'protected_demo', cases, capabilities: { can_decide: true } } });
 
+async function checkCaseIsolation(context) {
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const other = { ...caseFixture, id: 'WK-43', title: 'Another case' };
+  const history = revision => ({ json: { case_id: caseFixture.id,
+    decisions: [{ decision: 'approve', revision, rationale: `Reason v${revision}` }] } });
+  let historyReply = history(4);
+  let cases = [];
+  const feedback = Promise.withResolvers();
+  let chatReply = { json: { answer: 'Human review created', escalated: true, case_id: caseFixture.id, source: 'simulation' } };
+  await serve(page, async (route, url) => {
+    if (url.pathname.endsWith('/cases')) return route.fulfill(caseList(cases));
+    if (url.pathname.endsWith('/chat')) return route.fulfill(await chatReply);
+    if (url.pathname.endsWith('/feedback')) return route.fulfill(await feedback.promise);
+    if (url.pathname.endsWith('/history')) return historyReply ? route.fulfill(await historyReply) : route.abort();
+    return route.fulfill({ status: 404 });
+  });
+  await page.goto('https://factory.test/project/companion/index.html?lang=en');
+  await page.locator('#chat-tab').click();
+  await page.locator('#message').fill('Review from an empty inbox');
+  cases = [caseFixture, other];
+  await page.locator('#chat-form button').click();
+  await page.locator('#chat-form [aria-busy="true"]').waitFor({ state: 'detached' });
+  await page.locator('#messages').getByText('Human review created').waitFor();
+  assert.equal(await page.locator('#chat-context').innerText(), 'No linked case');
+  await page.locator('#message').fill('Unlinked draft');
+  await page.locator('#escalation').click();
+  assert.equal(await page.locator('#messages').textContent(), '');
+  assert.equal(await page.locator('#message').inputValue(), '');
+
+  // A late reply must not attach to another conversation, even after returning to the same case.
+  const delayed = Promise.withResolvers();
+  chatReply = delayed.promise;
+  await page.locator('#chat-tab').click();
+  await page.locator('#message').fill('Private question');
+  const submitted = page.waitForRequest(req => new URL(req.url()).pathname.endsWith('/chat'));
+  await page.locator('#chat-form button').click();
+  await submitted;
+  await page.locator('#queue-tab').click();
+  await page.locator('#cases [data-case-id="WK-43"]').click();
+  await page.locator('#cases [data-case-id="WK-42"]').click();
+  await page.locator('#chat-tab').click();
+  await page.locator('#message').fill('New conversation');
+  delayed.resolve({ json: { answer: 'Private answer', escalated: true, case_id: other.id, source: 'simulation' } });
+  await page.locator('#chat-form [aria-busy="true"]').waitFor({ state: 'detached' });
+  assert.equal(await page.locator('#message').inputValue(), 'New conversation');
+  assert.equal(await page.locator('#messages').textContent(), '');
+  assert.equal(await page.locator('#escalation').isVisible(), false);
+  chatReply = { json: { answer: 'Advice for another case', escalated: false, case_id: other.id, source: 'local' } };
+  await page.locator('#chat-form button').click();
+  await page.locator('#chat-notice').getByText(/could not complete/).waitFor();
+  assert.equal(await page.locator('#message').inputValue(), 'New conversation');
+  assert.equal(await page.locator('#messages').textContent(), '');
+
+  await page.locator('#queue-tab').click();
+  await page.locator('#feedback-comment').fill('About revision 4');
+  const sent = page.waitForRequest(req => req.url().endsWith('/feedback'));
+  await page.locator('#feedback-form button').first().click();
+  await sent;
+  await page.locator('#feedback-comment').fill('Updated feedback');
+  feedback.resolve({ json: { recorded: true } });
+  await page.locator('#feedback-notice').getByText(/latest edits/).waitFor();
+  assert.equal(await page.locator('#feedback-comment').inputValue(), 'Updated feedback');
+  await page.locator('#history-toggle').click();
+  const items = page.locator('#history-items');
+  await items.getByText('Reason v4').waitFor();
+  cases = [{ ...caseFixture, revision: 5, proposal_hash: 'a'.repeat(64) }, other];
+  historyReply = history(5);
+  await page.locator('#refresh').click();
+  await items.getByText('Reason v5').waitFor();
+  assert.doesNotMatch(await items.textContent(), /Reason v4/);
+  assert.equal(await page.locator('#feedback-comment').inputValue(), '');
+  assert.equal(await page.locator('#message').inputValue(), '');
+  assert.match(await page.locator('#chat-context').textContent(), /WK-42 · Revision 5/);
+
+  for (const reply of [null, { json: { ...history(5).json, case_id: other.id } }]) {
+    historyReply = reply;
+    await page.locator('#refresh').click();
+    await page.locator('#history-status').getByText(/could not complete/).waitFor();
+    assert.equal(await items.textContent(), '');
+    assert.equal(await page.locator('#decision-form').isVisible(), true);
+    historyReply = history(5);
+    await page.locator('#refresh').click();
+    await items.getByText('Reason v5').waitFor();
+  }
+  historyReply = { status: 403, json: { detail: 'blocked' } };
+  await page.locator('#refresh').click();
+  await page.locator('#connection').getByText('Workspace unavailable').waitFor();
+  assert.equal(await items.textContent(), '');
+  assert.equal(await page.locator('#case-title').textContent(), '');
+  assert.equal(await page.locator('#cases button').count(), 0);
+  assert.equal(await page.locator('#decision-form').isVisible(), false);
+
+  // A restored document can belong to a different session. Recheck access before showing a case.
+  await page.locator('#refresh').click();
+  await page.locator('#case-title').getByText(caseFixture.title).waitFor();
+  await page.locator('#rationale').fill('Review from the previous session');
+  await page.locator('#chat-tab').click();
+  await page.locator('#message').fill('Private draft');
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+  assert.equal(await page.locator('#cases button').count(), 0);
+  assert.equal(await page.locator('#case-title').textContent(), '');
+  assert.equal(await page.locator('#rationale').inputValue(), '');
+  assert.equal(await page.locator('#message').inputValue(), '');
+  cases = [other];
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await page.locator('#case-title').getByText(other.title).waitFor();
+  assert.equal(await page.locator('#cases button').count(), 1);
+  await page.close();
+}
+
 async function decisionRace(context) {
   const page = await context.newPage();
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -124,6 +235,8 @@ try {
   assert.match(await demo.locator('#history-feedback').innerText(), /Votre avis Utile · Rapprochement utile/);
   await demo.getByRole('button', { name: 'Conversation avec un agent' }).click();
   await demo.getByLabel('Agent', { exact: true }).selectOption('finance');
+  assert.match(await demo.locator('#chat-context').innerText(), /DEMO-104 · Révision 1/);
+  await checkNarrow(demo);
   assert.match(await demo.locator('#chat-privacy').innerText(), /partagées/);
   await demo.getByLabel('Votre message').fill('Quel est le montant ?');
   await demo.getByRole('button', { name: 'Envoyer' }).click();
@@ -132,6 +245,7 @@ try {
   await demo.getByRole('button', { name: 'Envoyer' }).click();
   await demo.getByRole('button', { name: 'Ouvrir la revue humaine' }).click();
   await demo.getByRole('heading', { name: 'Revue demandée dans la conversation' }).waitFor();
+  assert.equal(await demo.locator('#messages').textContent(), '');
   assert.equal(await demo.locator('#case-title').evaluate(node => node === document.activeElement), true);
   assert.match(await demo.locator('#evidence-items').innerText(), /<b>Texte brut<\/b>/);
   assert.equal(await demo.locator('#evidence-items b').count(), 0);
@@ -230,6 +344,7 @@ try {
         route.fulfill({ status: 403, json: { detail: 'blocked' } });
     }
     if (url.pathname.endsWith('/history')) return route.fulfill({ json: {
+      case_id: caseFixture.id,
       decisions: [{ decision: 'approve', revision: 5, created_at: '2026-11-05T10:00:00Z', rationale: '<b>Recorded reason</b>' }],
       feedback_counts: { helpful: 1 }, my_feedback: { rating: 'helpful', comment: '' }
     } });
@@ -243,7 +358,9 @@ try {
       await pendingFeedback;
       return route.fulfill({ status: 500, json: { detail: 'fixture failure' } });
     }
-    if (url.pathname.endsWith('/chat')) return route.fulfill({ json: { answer: '<b>Advice</b>', source: 'local', escalated: false } });
+    if (url.pathname.endsWith('/chat')) return route.fulfill({ json: {
+      answer: '<b>Advice</b>', source: 'local', escalated: false, case_id: caseFixture.id
+    } });
     return route.fulfill({ status: 404 });
   });
   await protectedPage.goto('https://factory.test/project/companion/index.html?lang=en&demo_case=DEMO-104&demo_revision=1');
@@ -270,7 +387,7 @@ try {
   assert.equal(await protectedPage.getByRole('button', { name: 'Approuver', exact: true }).isEnabled(), false);
   cases = [{ ...caseFixture, revision: 5, proposal_hash: 'a'.repeat(64) }];
   await protectedPage.getByLabel('Langue').selectOption('en');
-  await protectedPage.getByText(/Revision 5/).waitFor();
+  await protectedPage.locator('#case-revision').getByText(/Revision 5/).waitFor();
   await protectedPage.waitForFunction(() => !document.querySelector('#decision-form [value="approve"]').disabled);
   await protectedPage.getByLabel('Reason for the decision').fill('Confirmed the exact proposal.');
   await protectedPage.getByRole('button', { name: 'Approve', exact: true }).click();
@@ -324,6 +441,8 @@ try {
     rationale: 'Portfolio review approved.' });
   assert.equal(await portfolio.locator('#receipt').isVisible(), false);
   await portfolio.close();
+
+  await checkCaseIsolation(context);
 
   const observer = await context.newPage();
   await observer.setViewportSize({ width: 1280, height: 900 });

@@ -21,6 +21,12 @@ function updateCurrentSection() {
 }
 
 window.addEventListener('hashchange', updateCurrentSection);
+// Reopening a collapsed room via the current fragment does not fire hashchange.
+for (const link of document.querySelectorAll('.room-nav a')) {
+  link.addEventListener('click', () => {
+    if (link.hash === location.hash) updateCurrentSection();
+  });
+}
 updateCurrentSection();
 
 const searchForm = document.querySelector('#guide-search');

@@ -135,6 +135,10 @@ externally managed services. The API omits telemetry data for unavailable source
 profile uses live data mode. Qualify each enabled source and check its credentials, HTTPS trust,
 network path and operational status before relying on its data.
 
+If you set `telemetry.litellmURL`, match `telemetry.costFX` to the external gateway's
+`FACTORY_COST_FX` (EUR per price unit, default `1.0`). This keeps the API's spend-log fallback
+consistent with Prometheus. For example, use `costFX: 0.92` if 100 gateway units cost €92.
+
 If an API telemetry source uses a private CA, set `telemetry.caBundle.existingSecret` and include
 the complete PEM trust bundle under `ca-bundle.crt`, including public roots for other sources
 that require them. Restart the Pod after rotation. The optional Portfolio runner expects
