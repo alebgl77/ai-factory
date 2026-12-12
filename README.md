@@ -12,7 +12,7 @@ self-hosted stack for private pilots.
 
 **[The ERP timed out. Should your agent retry?](https://alebgl77.github.io/ai-factory/docs/agent-approval.html)** Make three decisions and take the Gherkin scenarios back to your team.
 
-<img src="dashboard/docs/media/ai-factory-cover.en.jpg" width="1200" alt="AI Factory. The AI operations workspace. An isometric operations floor connects agents, decisions and models.">
+<a href="https://alebgl77.github.io/ai-factory/docs/agent-approval.html"><img src="dashboard/docs/identity/cover.jpg" width="1280" alt="AI Factory. The ERP timed out. Should you retry? Three decisions, one draft order."></a>
 
 | Explore the public demo | What to try |
 |---|---|
