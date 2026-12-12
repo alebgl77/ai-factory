@@ -58,18 +58,28 @@ def write_and_verify(
     connector: DraftConnector, target: str, external_ref: str, fields: dict[str, Any],
     *, before_write: Callable[[], bool] | None = None,
 ) -> dict[str, str]:
-    if connector.target != target:
-        raise WorkbenchError("connector_target_mismatch", 409)
+    def check_target(code: str = "draft_readback_conflict") -> None:
+        # A target change during I/O invalidates provenance, even on a lost response.
+        if connector.target != target:
+            raise WorkbenchError(code, 409)
+
+    check_target("connector_target_mismatch")
     expected = digest(fields)
-    result = connector.read_draft(external_ref)
-    if result is None:
-        # Another worker can complete the exact operation during the initial read.
-        # If so, verify its committed result without dispatching another write.
-        if before_write is None or before_write():
-            if connector.target != target:
-                raise WorkbenchError("connector_target_mismatch", 409)
-            connector.ensure_draft(external_ref, fields.copy())
+    try:
         result = connector.read_draft(external_ref)
+        check_target()
+        if result is None:
+            # Another worker can complete the exact operation during the initial read.
+            # If so, verify its committed result without dispatching another write.
+            if before_write is None or before_write():
+                check_target("connector_target_mismatch")
+                connector.ensure_draft(external_ref, fields.copy())
+            check_target()
+            result = connector.read_draft(external_ref)
+            check_target()
+    except TimeoutError:
+        check_target()
+        raise
     if result is None:
         raise TimeoutError
     try:
