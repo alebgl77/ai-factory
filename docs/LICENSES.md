@@ -91,6 +91,19 @@ ignored by git). In `file://` mode, the browser loads the same files from the js
 
 ## Python dependencies of the services written for the factory
 
+The checker reports one row per normalized package name and exact version. A declaration
+such as `httpx>=0.28,<1` has its own row alongside every locked version. If runtime and
+test manifests share a pin, the row lists both paths and counts as runtime.
+
+For a locked version, the checker uses matching installed metadata from `api/.venv` or the
+current interpreter, then the PyPI record for that release, then a license comment in the
+requirements file. A manual entry in `python_overrides` takes precedence for the whole package.
+With `--offline`, the checker skips PyPI and reports a violation if the license remains unknown.
+
+Run `python scripts/check_licenses.py --self-test` to verify this offline. The synthetic example
+accepts version 1.0 under MIT, rejects 2.0 under GPL and flags 3.0 as unknown. Version 4.0
+uses the license declared in its test manifest.
+
 Snapshot of 2026-11-03 (`python scripts/check_licenses.py` gives the current state):
 
 | Scope | Packages | Licenses |
@@ -135,10 +148,8 @@ Forks are never integrated.
 `python scripts/check_licenses.py` prints a table and exits **with an error (code 1)** if:
 
 - the repository's license is not MIT;
-- a Python dependency of `api/`, `sim/*` or `compose/*` is not permissive (MPL-2.0 tolerated on
-  condition) or has an unknown license. Sources, in order: installed metadata (`api/.venv` or the
-  current interpreter), PyPI, license declared as a comment in the requirements file; the
-  inventory's `python_overrides` for a case checked by hand;
+- a Python dependency of `api/`, `sim/*` or `compose/*` has an unknown license or violates
+  the policy above, including the condition for MPL-2.0
 - an image of `docker-compose.yml` or a `FROM` of a Dockerfile of the repository is not
   inventoried in `licenses/third_party.yaml`, or has no valid source URL or usage;
 - an AGPL image is not an unmodified `separate-service`; a rejected license appears;

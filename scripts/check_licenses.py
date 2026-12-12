@@ -340,16 +340,20 @@ def metadata_license(meta: Any) -> str | None:
     return None
 
 
-def installed_distributions(extra_paths: Iterable[Path]) -> dict[str, Any]:
-    dists: dict[str, Any] = {}
+def installed_distributions(extra_paths: Iterable[Path]) -> dict[tuple[str, str | None], Any]:
+    """Keep exact releases and the first distribution for declarations without an exact pin."""
+    dists: dict[tuple[str, str | None], Any] = {}
     paths = [str(p) for p in extra_paths if p.is_dir()]
     for source in ([paths] if paths else []) + [None]:
         try:
             iterator = importlib_metadata.distributions(path=source) if source else importlib_metadata.distributions()
             for dist in iterator:
-                name = dist.metadata.get("Name")
-                if name and canonical(name) not in dists:
-                    dists[canonical(name)] = dist
+                metadata = dist.metadata
+                if name := metadata.get("Name"):
+                    package = canonical(name)
+                    dists.setdefault((package, None), dist)
+                    if version := metadata.get("Version"):
+                        dists.setdefault((package, version), dist)
         except Exception as exc:  # noqa: BLE001 - a broken site-packages must not stop the check
             print(f"warning: cannot read distributions in {source}: {exc}", file=sys.stderr)
             continue
@@ -375,36 +379,46 @@ def pypi_license(name: str, version: str | None) -> str | None:
     return " OR ".join(found) if found else None
 
 
+def _is_test_manifest(path: Path) -> bool:
+    """Only repository-relative test directories and filename tokens determine the scope."""
+    relative = path.relative_to(ROOT)
+    parts = {*relative.parts[:-1], *re.split(r"[-_.]", relative.stem)}
+    return bool(parts & {"dev", "test", "tests"})
+
+
 def check_python(report: Report, policy: Policy, offline: bool, overrides: dict[str, str]) -> None:
     # Hash-pinned locks (requirements*.txt compiled from requirements*.in). Runtime manifests come
     # first: a test lock also lists the runtime packages, which must still be reported as runtime.
     manifests = sorted({*ROOT.glob("api/requirements*.txt"), *ROOT.glob("api/pyproject.toml"),
                         *ROOT.glob("sim/*/requirements*.txt"), *ROOT.glob("compose/*/requirements*.txt"),
                         *ROOT.glob("compose/*/tests/requirements*.txt")},
-                       key=lambda p: ("dev" in p.name or "test" in p.as_posix(), p.as_posix()))
+                       key=lambda p: (_is_test_manifest(p), p.as_posix()))
     if not manifests:
         report.add("python", "(aucun manifeste)", "-", "-", "warn", "api/requirements*.txt introuvable")
         return
     venvs = sorted(ROOT.glob("api/.venv/lib/python*/site-packages"))
+    venvs.append(ROOT / "api/.venv/Lib/site-packages")
     dists = installed_distributions(venvs)
-    seen: dict[str, Row] = {}
+    seen: dict[tuple[str, str | None], Row] = {}
     for manifest in manifests:
         rel = manifest.relative_to(ROOT).as_posix()
-        usage = "test" if "dev" in manifest.name or "test" in manifest.name else "runtime"
+        usage = "test" if _is_test_manifest(manifest) else "runtime"
         deps = parse_pyproject_deps(manifest) if manifest.suffix == ".toml" else parse_requirements(manifest)
         for dep in deps:
-            key = canonical(str(dep["name"]))
+            package = canonical(str(dep["name"]))
+            version = dep.get("version")
+            key = (package, version)
             if key in seen:
                 if rel not in seen[key].detail:
                     seen[key].detail += f", {rel}"
                 continue
             spdx, source = None, ""
-            if key in overrides:
-                spdx, source = overrides[key], "checked by hand"
+            if package in overrides:
+                spdx, source = overrides[package], "checked by hand"
             elif key in dists:
                 spdx, source = metadata_license(dists[key].metadata), "installed metadata"
             if not spdx and not offline:
-                spdx = pypi_license(str(dep["name"]), dep.get("version"))  # type: ignore[arg-type]
+                spdx = pypi_license(str(dep["name"]), version)
                 source = "PyPI" if spdx else source
             if not spdx and dep.get("declared"):
                 spdx, source = str(dep["declared"]), "declared (comment)"
@@ -712,7 +726,8 @@ def self_test() -> int:
 
     saved_root = ROOT
     with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
+        root = Path(tmp) / "test-run" / "dev-project"
+        root.mkdir(parents=True)
         (root / "LICENSE").write_text(mit, encoding="utf-8")
         (root / "docker-compose.yml").write_text(
             "services:\n  a: {image: grafana/grafana-oss:1}\n  b: {image: 'x/unlisted:2'}\n"
@@ -740,14 +755,46 @@ def self_test() -> int:
              "modified": False, "source": "https://example.org"},
             {"image": "z/agpl-modified", "tag": "4", "spdx": "AGPL-3.0-only", "usage": "separate-service",
              "modified": True, "source": "https://example.org"}]}
+        # Two installed releases, an unresolved pin, and a declaration with a comment.
+        # Exercise the metadata reader without installing a package or contacting PyPI.
+        for interpreter, release, licence in (("3.11", "1.0", "MIT"), ("3.12", "2.0", "GPL-3.0-only")):
+            packages = root / f"api/.venv/lib/python{interpreter}/site-packages"
+            info = packages / f"af_lic_probe-{release}.dist-info"
+            info.mkdir(parents=True)
+            (info / "METADATA").write_text(
+                f"Metadata-Version: 2.4\nName: AF_Lic_Probe\nVersion: {release}\nLicense-Expression: {licence}\n",
+                encoding="utf-8")
+        for path, content in (
+            ("api/requirements.txt", "af-lic-probe>=1\n"),
+            ("api/requirements-dev.txt", "af_lic_probe==1.0\naf-lic-probe==2.0\n"),
+            ("sim/contest-service/requirements.txt", "af-lic-probe==1.0\naf-lic-probe==3.0\n"),
+            ("compose/demo/tests/requirements.txt", "af-lic-probe==4.0  # Apache-2.0\n"),
+        ):
+            target = root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
         try:
             ROOT = root
             report = Report()
+            check_python(report, policy, offline=True, overrides={})
             check_own_license(report)
             check_images(report, policy, inventory)
             check_submodules(report, policy, strict_checkout=False)
         finally:
             ROOT = saved_root
+        python_rows = [r for r in report.rows if r.category == "python"]
+        releases = {r.item: (r.license, r.usage, r.verdict) for r in python_rows}
+        expect("distinct pins and unpinned declaration", len(python_rows), 5)
+        expect("exact installed metadata, scopes and offline fallback", releases, {
+            "af-lic-probe": ("MIT", "runtime", "ok"),
+            "af-lic-probe==1.0": ("MIT", "runtime", "ok"),
+            "af-lic-probe==2.0": ("GPL-3.0-only", "test", "violation"),
+            "af-lic-probe==3.0": ("?", "runtime", "violation"),
+            "af-lic-probe==4.0": ("Apache-2.0", "test", "ok"),
+        })
+        paths = next((r.detail for r in python_rows if r.item == "af-lic-probe==1.0"), "")
+        expect("all manifests retained", "api/requirements-dev.txt" in paths and
+               "sim/contest-service/requirements.txt" in paths, True)
         verdicts = {(r.category, r.item): r.verdict for r in report.rows}
         expect("own licence", verdicts.get(("repository", "LICENSE")), "ok")
         expect("AGPL separate-service", verdicts.get(("image", "grafana/grafana-oss:1")), "ok")

@@ -150,6 +150,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install --require-hashes -r api/requirements.txt
+      - run: python scripts/check_licenses.py --self-test
       - run: python scripts/check_licenses.py
 
   secrets:
