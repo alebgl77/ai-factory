@@ -18,11 +18,12 @@ for (const file of ['assets/factory-demo-decision.js', 'companion/demo-policies.
 }
 const sample = () => structuredClone(context.window.createCompanionDemo().observatory());
 
-function connected() {
+function connected(id = 'DEMO-104') {
   const data = sample();
   data.mode = 'protected_demo';
-  data.cases = data.cases.filter(row => row.case_id === 'DEMO-104');
+  data.cases = data.cases.filter(row => row.case_id === id);
   data.cases[0].case_id = 'e'.repeat(32);
+  delete data.cases[0].sample;
   return data;
 }
 
@@ -36,6 +37,7 @@ test('filter on the latest event, case identifier, status and exception without 
   row.replay = context.window.FactoryDemoPolicies['DEMO-104'].changes_requested;
   row.decision = 'request_changes';
   row.exceptions = ['changes_requested', 'advice_failed'];
+  row.usage = { ...row.usage, failed: 1 };
   row.decisions = [{ revision: 1, proposal_hash: row.proposal_hash, decision: row.decision,
     created_at: '2026-09-11T08:03:00.000002+00:00' }];
   const clean = model.validate(data);
@@ -83,20 +85,48 @@ test('reject invalid identifiers, ambiguous histories, malformed replays and inc
     row => { row.replay.variants[1].id = 'current'; }, row => row.replay.variants[0].levels.pop(),
     row => { row.replay.variants[0].levels[0].reason = 'private text'; },
     row => { row.decision = 'approve'; },
-    row => {
-      row.decision = 'approve';
-      row.decisions = [{ revision: 1, proposal_hash: 'b'.repeat(64), decision: 'approve', created_at: row.created_at }];
-    },
-    row => {
-      row.decision = 'approve';
-      row.decisions = Array(2).fill({ revision: 1, proposal_hash: row.proposal_hash,
-        decision: 'approve', created_at: row.created_at });
-    }
+    row => { row.exceptions.push('rejected'); }
   ]) {
     const data = connected();
     corrupt(data.cases[0], data);
     assert.throws(() => model.validate(data), /invalid_observatory/);
   }
+});
+
+test('execution, decision and incident flags must agree before display or export', async () => {
+  for (const [id, corrupt] of [
+    ['DEMO-102', row => { row.decision = row.decisions[0].decision = 'reject'; }],
+    ['DEMO-102', row => { row.decision = null; row.decisions = []; }],
+    ['DEMO-102', row => { row.kind = 'strategic'; }],
+    ['DEMO-102', row => { row.evidence_count = 0; row.evidence_hashes = []; }],
+    ['DEMO-102', row => { row.decisions[0].proposal_hash = 'b'.repeat(64); }],
+    ['DEMO-102', row => row.decisions.push(row.decisions[0])],
+    ['DEMO-102', row => { row.receipt_hash = null; }],
+    ['DEMO-102', row => row.exceptions.push('missing_receipt')],
+    ['DEMO-103', row => { row.receipt_hash = 'a'.repeat(64); }],
+    ['DEMO-103', row => { row.exceptions = ['reconciliation_required', 'advice_failed']; }],
+    ['DEMO-103', row => { row.usage.failed = 0; }],
+    ['DEMO-106', row => { row.exceptions = []; }]
+  ]) {
+    const data = connected(id);
+    corrupt(data.cases[0]);
+    assert.throws(() => model.validate(data), /invalid_observatory/);
+    assert.throws(() => model.csv(data, data.cases, rates), /invalid_observatory/);
+    await assert.rejects(model.json(data, data.cases, rates), /invalid_observatory/);
+  }
+  const data = connected('DEMO-102');
+  const row = data.cases[0];
+  row.receipt_hash = null;
+  row.exceptions = ['missing_receipt', 'reconciliation_required'];
+  assert.deepEqual(model.validate(data), data);
+  // A CRM withdrawal opens a new revision. Decisions on older revisions remain available.
+  row.decisions[0].decision = 'reject';
+  row.revision++;
+  row.proposal_hash = 'c'.repeat(64);
+  row.status = 'withdrawn';
+  row.decision = null;
+  row.exceptions = ['withdrawn'];
+  assert.deepEqual(model.validate(data), data);
 });
 
 test('exports are limited to the selection, drop free text and carry the digest and coverage', async () => {

@@ -2,7 +2,11 @@
 (() => {
   'use strict';
 
-  const statuses = ['waiting_review', 'applying', 'executed', 'decided', 'rejected', 'changes_requested', 'withdrawn'];
+  const decisionByStatus = new Map([
+    ['waiting_review', null], ['withdrawn', null], ['rejected', 'reject'],
+    ['changes_requested', 'request_changes'], ['applying', 'approve'],
+    ['executed', 'approve'], ['decided', 'approve']
+  ]);
   const decisions = ['approve', 'reject', 'request_changes'];
   const exceptions = ['missing_evidence', 'undocumented', 'approval_expired', 'pending_execution',
     'reconciliation_required', 'crm_unconfirmed', 'missing_receipt', 'rejected', 'changes_requested',
@@ -105,12 +109,15 @@
     const chat = demo && row.replay === null;
     const validHash = entry => chat
       ? entry.proposal_hash === `demo-${row.case_id}-${entry.revision}` : hash(entry.proposal_hash);
-    check(['action', 'strategic', 'undocumented'].includes(row.kind) && statuses.includes(row.status)
+    check(['action', 'strategic', 'undocumented'].includes(row.kind)
+      && decisionByStatus.has(row.status) && decisionByStatus.get(row.status) === row.decision
       && count(row.revision) && row.revision > 0 && timestamp(row.created_at) && validHash(row)
-      && (row.decision === null || decisions.includes(row.decision)) && typeof row.history_truncated === 'boolean');
+      && typeof row.history_truncated === 'boolean');
+    // An approved strategic or undocumented review never enters the execution queue.
+    if (row.decision === 'approve') check((row.kind === 'action') === (row.status !== 'decided'));
     check((row.amount_minor === null && row.currency === null) ||
       (count(row.amount_minor, 1e11) && row.amount_minor > 0 && matches(row.currency, /^[A-Z]{3}$/)));
-    check(row.receipt_hash === null || hash(row.receipt_hash));
+    check(row.receipt_hash === null || (row.status === 'executed' && hash(row.receipt_hash)));
     row.evidence_hashes = list(row.evidence_hashes, 12, digest => {
       check(hash(digest));
       return digest;
@@ -138,6 +145,15 @@
       check(row.decision === null);
     }
     row.usage = projectUsage(row.usage);
+    // Keep incidents visible, but never attest a state whose required exception was dropped.
+    for (const status of ['rejected', 'changes_requested', 'withdrawn']) {
+      check(row.exceptions.includes(status) === (row.status === status));
+    }
+    check(row.exceptions.includes('undocumented') === (row.kind === 'undocumented'));
+    if (!row.evidence_count) check(row.exceptions.includes('missing_evidence'));
+    check(row.exceptions.includes('pending_execution') === (row.status === 'applying'));
+    check(row.exceptions.includes('missing_receipt') === (row.status === 'executed' && row.receipt_hash === null));
+    check(row.exceptions.includes('advice_failed') === Boolean(row.usage?.failed));
     if (!chat) row.replay = projectReplay(row);
     return row;
   }
