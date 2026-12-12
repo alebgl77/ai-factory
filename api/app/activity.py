@@ -290,6 +290,47 @@ def record_workbench_activity(request: Request, access: Access, event: dict[str,
     return True
 
 
+def _window(log: ActivityJournal, days: int) -> tuple[str, str]:
+    now = log.clock().astimezone(dt.UTC)
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0) - dt.timedelta(days=days - 1)
+    return _utc(start), _utc(now)
+
+
+def _measured_usage(events: list[dict[str, Any]]) -> dict[str, int | None]:
+    # Keep a missing dimension unknown across the entire sample, including
+    # failed calls. Only derive a total when both components are available.
+    counts = [Tokens.model_validate(event.get("tokens") or {}).projection(derive_total=True) or {} for event in events]
+    result: dict[str, int | None] = {
+        "calls": len(events), "failed": sum(event["status"] == "failed" for event in events),
+    }
+    for key in ("input", "output", "total"):
+        values = [tokens.get(key) for tokens in counts]
+        result[f"{key}_tokens"] = None if None in values else sum(values)
+    return result
+
+
+def workbench_usage(request: Request, access: Access, case_ids: set[str]) -> tuple[dict | None, dict]:
+    """Only this user's measured Workbench advice, never self-reported usage."""
+    log: ActivityJournal | None = getattr(request.app.state, "activity", None)
+    if log is None:
+        return None, {}
+    scope = _scope(request, access)
+    since, until = _window(log, 90)
+    events, truncated = log.list(scope.subject, scope.readable_units, since, until)
+    grouped: dict[str, list[dict]] = {}
+    for event in events:
+        if event.get("source") != "workbench" or event["actor_type"] != "agent":
+            continue
+        links = event.get("supports") or []
+        if len(links) != 1 or links[0].get("kind") != "work":
+            continue
+        ref = links[0].get("ref")
+        if ref in case_ids:
+            grouped.setdefault(ref, []).append(event)
+    return ({"view": "own", "since": since, "until": until, "truncated": truncated},
+            {ref: _measured_usage(rows) for ref, rows in grouped.items()})
+
+
 class ActivityRoute(APIRoute):
     def get_route_handler(self):
         handler = super().get_route_handler()
@@ -333,9 +374,7 @@ def history(request: Request, access: Reader, days: Literal["7", "30", "90"] = "
         _audit_all(scope, access, status=403)
         raise HTTPException(403, detail="activity_scope_forbidden")
     log: ActivityJournal = request.app.state.activity
-    now = log.clock().astimezone(dt.UTC)
-    since = _utc(now.replace(hour=0, minute=0, second=0, microsecond=0) - dt.timedelta(days=int(days) - 1))
-    until = _utc(now)
+    since, until = _window(log, int(days))
     events, truncated = log.list(scope.subject if view == "own" else None, scope.readable_units, since, until)
     if view == "all":
         _audit_all(scope, access, status=200, count=len(events))
