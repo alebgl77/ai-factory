@@ -78,7 +78,7 @@ images:
     source: https://github.com/qdrant/qdrant
   - service: litellm
     image: litellm/litellm-non_root
-    tag: v1.108.3
+    tag: v1.110.4
     spdx: MIT
     license: "MIT (enterprise/ excluded, no license key)"
     usage: separate-service
