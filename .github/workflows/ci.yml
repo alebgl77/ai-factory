@@ -292,6 +292,7 @@ jobs:
           THREE_VENDOR_DIR: ${{ github.workspace }}/tests/e2e/node_modules/three
         run: |
           node --test tests/e2e/factory-character.test.cjs tests/e2e/factory-encounters.test.cjs tests/e2e/factory-workbench-follow.test.cjs tests/e2e/factory-portrait-model.test.cjs
+          node --test tests/e2e/factory-console.test.cjs tests/e2e/factory-visuals.test.cjs
           node tests/e2e/run.mjs
       - name: UC-04 workshop in 2D and 3D
         env:
