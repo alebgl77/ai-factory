@@ -142,6 +142,22 @@ async function checkCaseIsolation(context) {
   assert.equal(await page.locator('#case-title').textContent(), '');
   assert.equal(await page.locator('#cases button').count(), 0);
   assert.equal(await page.locator('#decision-form').isVisible(), false);
+
+  // A restored document can belong to a different session. Recheck access before showing a case.
+  await page.locator('#refresh').click();
+  await page.locator('#case-title').getByText(caseFixture.title).waitFor();
+  await page.locator('#rationale').fill('Review from the previous session');
+  await page.locator('#chat-tab').click();
+  await page.locator('#message').fill('Private draft');
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+  assert.equal(await page.locator('#cases button').count(), 0);
+  assert.equal(await page.locator('#case-title').textContent(), '');
+  assert.equal(await page.locator('#rationale').inputValue(), '');
+  assert.equal(await page.locator('#message').inputValue(), '');
+  cases = [other];
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await page.locator('#case-title').getByText(other.title).waitFor();
+  assert.equal(await page.locator('#cases button').count(), 1);
   await page.close();
 }
 

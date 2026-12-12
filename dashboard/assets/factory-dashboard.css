@@ -59,7 +59,7 @@ button svg{pointer-events:none}
   --demo-accent:#d7fa68;--demo-muted:#b9c1b4;--demo-line:#3a4238;
   font-family:"Geist",var(--font)
 }
-.demo-entry[hidden],.view-ctrl[hidden],.legend[hidden],#fallbackSpaces[hidden]{display:none}
+.demo-entry[hidden],.view-ctrl[hidden],.legend[hidden],#fallbackSpaces[hidden],.icon-btn[hidden]{display:none}
 .demo-entry-main{position:relative;isolation:isolate;display:grid;gap:11px;padding:16px 20px 14px}
 .demo-entry-main::before{
   content:"";position:absolute;inset:0;z-index:-1;

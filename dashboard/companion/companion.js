@@ -355,7 +355,7 @@
         : totals);
     } catch (error) {
       if (id !== selectedId || version !== historyRevision) return;
-      if ([401, 403].includes(error.status)) return workspaceUnavailable(error);
+      if ([401, 403].includes(error.status)) return clearWorkspace(error);
       setText('history-status', t('requestError'));
     }
   }
@@ -388,7 +388,7 @@
       });
     } catch (error) {
       if (version !== observatoryRevision) return;
-      if ([401, 403].includes(error.status)) return workspaceUnavailable(error);
+      if ([401, 403].includes(error.status)) return clearWorkspace(error);
       clearObservatory();
       status.textContent = t('requestError');
       const retry = document.createElement('button');
@@ -435,22 +435,25 @@
       error.status === 401 || error.status === 403 ? 'blocked' : 'requestError', true, caseId);
   }
 
-  function workspaceUnavailable(error) {
+  function clearWorkspace(error = null) {
     ++listRevision;
     ++workspaceEpoch;
     const lostFocus = ['chat-view', 'case-detail', 'observatory-view', 'observatory-tab']
       .some(id => byId(id).contains(document.activeElement));
-    mode = 'unavailable';
+    mode = error ? 'unavailable' : 'loading';
     cases = [];
     pendingDecisionId = null;
     capabilities = {};
     displayNotice('workspace-notice');
     selectCase(null, true);
-    tab('queue');
+    if (error || observatory.hidden) tab('queue');
+    else clearObservatory();
     displayConnection();
     setRefreshing(false);
-    if (lostFocus) focusSelectedCase();
-    reportError(error, 'inbox-notice');
+    if (error) {
+      if (lostFocus) focusSelectedCase();
+      reportError(error, 'inbox-notice');
+    } else displayNotice('inbox-notice');
   }
 
   async function loadCases(fromEntry = false) {
@@ -501,7 +504,7 @@
       } else if (!observatory.hidden) void loadObservatory();
     } catch (error) {
       if (version !== listRevision) return;
-      workspaceUnavailable(error);
+      clearWorkspace(error);
     } finally {
       if (version === listRevision) {
         setRefreshing(false);
@@ -585,8 +588,14 @@
   for (const view of ['queue', 'chat', 'observatory']) {
     byId(`${view}-tab`).addEventListener('click', () => tab(view));
   }
-  window.addEventListener('pagehide', clearObservatory);
-  window.addEventListener('pageshow', event => { if (event.persisted && !observatory.hidden) void loadCases(); });
+  // The browser may restore this document from history after a change of identity.
+  window.addEventListener('pagehide', () => {
+    if (staticMode) clearObservatory();
+    else clearWorkspace();
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && (!staticMode || !observatory.hidden)) void loadCases();
+  });
   byId('language').addEventListener('change', event => {
     lang = event.target.value === 'fr' ? 'fr' : 'en';
     translate();

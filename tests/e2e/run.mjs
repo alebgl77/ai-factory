@@ -311,6 +311,7 @@ if (!process.env.E2E_BASE_URL) {
   });
   let apiReady = false, buMode = false, buAuthorized = true, buWrites = 0, unscopedFirstRead = false;
   let bookingToken = 'f'.repeat(64);
+  let scopedBookings = null;
   const workbenchCase = 'a'.repeat(32);
   let workbenchRevision = 7, workbenchDecision = 'waiting', workbenchStatus = 200;
   const workbenchRequests = [];
@@ -378,10 +379,10 @@ if (!process.env.E2E_BASE_URL) {
         if (!buAuthorized) return route.fulfill({ status: 403, json: {} });
         if (unscopedFirstRead) { unscopedFirstRead = false; return route.fulfill({ json: data }); }
         data.meta.business_scope = true;
-        data.meta.business_view = 'fictional-bu-view';
+        data.meta.business_view = scopedBookings ? 'fictional-read-only-view' : 'fictional-bu-view';
         data.meta.security = { ...data.meta.security, auth_mode: 'proxy' };
-        data.profiles.people = data.profiles.people.filter(person => person.id === 'p02');
-        data.registry = data.registry.filter(usecase => usecase.id === 'uc-01');
+        data.profiles.people = data.profiles.people.filter(person => person.id === 'p02' || (scopedBookings && person.id === 'p03'));
+        data.registry = data.registry.filter(usecase => usecase.id === 'uc-01' || (scopedBookings && usecase.id === 'uc-02'));
         return route.fulfill({ json: data });
       }
       data.meta.telemetry_collected_at = new Date().toISOString();
@@ -397,9 +398,14 @@ if (!process.env.E2E_BASE_URL) {
       return route.fulfill({ json: data });
     }
     if (buMode && url.pathname === '/api/v1/spaces/state') {
-      if (route.request().method() === 'PUT') buWrites++;
-      return route.fulfill({ json: { version: 0, view_token: bookingToken, state: { v: 2, bookings: [], dayStatus: {}, meta: { autoDemo: false } },
-        scope: { write: true, employee: 'p02', resources: ['D1'], resource_usecases: { D1: ['uc-01'] }, owned: [] } } });
+      if (route.request().method() === 'PUT') {
+        buWrites++;
+        return route.fulfill({ status: 409, json: { detail: 'booking_conflict' } });
+      }
+      const scope = scopedBookings ? { write: false, employee: null, resources: [], resource_usecases: {}, owned: [] }
+        : { write: true, employee: 'p02', resources: ['D1'], resource_usecases: { D1: ['uc-01'] }, owned: [] };
+      return route.fulfill({ json: { version: 0, view_token: bookingToken, scope,
+        state: { v: 2, bookings: scopedBookings || [], dayStatus: {}, meta: { autoDemo: false } } } });
     }
     if (url.pathname === '/api/v1/workbench/encounters') {
       workbenchRequests.push({ method: route.request().method(), caseId: url.searchParams.get('case_id') });
@@ -674,6 +680,8 @@ if (!process.env.E2E_BASE_URL) {
     await scoped.evaluate(() => localStorage.getItem('aiFactoryRef.v2') === null && localStorage.getItem('aiFactoryRef.v2.backup') === null));
   check('protected boot stays live without the public shortcuts or artwork', await scoped.evaluate(() => window.__twin.S.live) &&
     !(await scoped.locator('#demoEntry').isVisible()) && (await scoped.locator('#demoEntryArt').count()) === 0);
+  check('protected schedules offer neither demo reset nor local leave toggles',
+    !(await scoped.locator('#resetBtn').isVisible()) && await scoped.locator('#teamPanel [data-flag]').count() === 0);
   await scoped.evaluate(() => { window.__twin.renderer.render = () => {}; });
   await scoped.locator('#encounterOpen').click();
   check('Workbench projection requires explicit activation and exposes no demo control',
@@ -1038,14 +1046,38 @@ if (!process.env.E2E_BASE_URL) {
   await refreshSchedule();
   await scoped.waitForFunction(() => document.getElementById('fNote').value === '');
   check('a new booking view clears the previous draft without saving it', buWrites === 0);
+  await scoped.clock.setSystemTime(new Date('2026-12-14T09:00:00+01:00'));
+  await scoped.clock.fastForward(1100);
+  await scoped.locator('#fStart').fill('09:30');
+  await scoped.locator('#fEnd').fill('10:30');
+  const pendingMessage = await scoped.evaluate(() => {
+    document.getElementById('dForm').requestSubmit();
+    return document.getElementById('toast').textContent;
+  });
+  await scoped.clock.fastForward(500);
+  await scoped.locator('#toast').filter({ hasText: 'Réservation non enregistrée' }).waitFor();
+  check('a protected booking waits for confirmation and a conflict restores the scoped schedule',
+    pendingMessage === 'Enregistrement du planning…' && buWrites === 1 && await scoped.locator('#dList .bk').count() === 0);
   await scoped.keyboard.press('Escape');
   await scoped.locator('#spacePanel button[data-res="B1"]').click();
   check('protected scheduling disables booking an out-of-scope resource', await scoped.locator('#fSubmit').isDisabled());
+  await scoped.keyboard.press('Escape');
+  scopedBookings = ['2026-12-14', '2026-12-15', '2026-12-16'].flatMap((date, index) =>
+    ['p02', 'p03'].map((employeeId, i) => ({ id: `b${index}-${i}`, employeeId, date, resourceId: `D${i + 1}`,
+      ucId: `uc-0${i + 1}`, start: 540, end: 720, activity: 'delivery', attendees: [] })));
+  bookingToken = 'c'.repeat(64);
+  await refreshSchedule();
+  await scoped.waitForFunction(() => window.__twin.Store.d.bookings.length === 6);
+  await scoped.locator('#tabPilot').click();
+  const advice = await scoped.locator('#pilotPanel .recs').textContent();
+  check('a scoped team with overlapping hours gets no unverified room or desk recommendations',
+    advice.includes('Planning filtré') && !/War Room libre|Postes sous-utilisés/.test(advice) &&
+    await scoped.locator('[data-rec^="room:"], [data-rec^="move:"]').count() === 0);
   buAuthorized = false;
   await scoped.clock.fastForward(30000);
   await scoped.locator('#businessOffline').waitFor();
   check('loss of access conceals the protected dashboard without switching to the fictional schedule',
-    await scoped.locator('#app').evaluate(el => el.inert) && await scoped.evaluate(() => window.__twin?.source === 'none') && buWrites === 0);
+    await scoped.locator('#app').evaluate(el => el.inert) && await scoped.evaluate(() => window.__twin?.source === 'none') && buWrites === 1);
   await scoped.close();
   buMode = false;
 

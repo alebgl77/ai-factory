@@ -615,6 +615,7 @@ const Remote = {
     if (this.private) return;
     this.private = true;
     $('app').dataset.scoped = '';
+    $('resetBtn').hidden = true;
     this.clearPrivate();
     try { localStorage.removeItem(STORE_KEY); localStorage.removeItem(STORE_KEY + '.backup'); } catch (e) {}
   },
@@ -652,12 +653,15 @@ const Remote = {
       const token = this.private ? { view_token: this.token } : {};
       const r = await apiFetch('/spaces/state', { method: 'PUT', body: JSON.stringify({ version: this.version, state: Store.d, ...token }) });
       if (epoch !== this.epoch) { this.saving = false; return; }
-      if (r.ok && r.body) {
+      if (r.ok && r.body && (!this.private || (r.body.scope && r.body.view_token && this.payload(r.body)))) {
         this.version = r.body.version ?? this.version + 1;
         if (this.private) {
           this.access = r.body.scope;
           this.token = r.body.view_token;
-          if (!this.queued) this.adoptPrivate(r.body);
+          if (!this.queued) {
+            this.adoptPrivate(r.body);
+            toast(ui('Schedule saved.', 'Planning enregistré.'));
+          }
           refresh();
         }
       } else if (this.private) {
@@ -3027,9 +3031,16 @@ function recommendations(sn) {
   const nowM = sn.date < today ? Infinity : sn.date === today ? nowMin() : -Infinity;
   const pres = days.map(d => ({ d, n: new Set(Store.day(d).map(b => b.employeeId)).size }));
   const best = pres.reduce((a, b) => (b.n > a.n ? b : a), pres[0]), bestPast = best.d < today;
-  if (best.n >= Math.ceil(N / 2)) recs.push({ kind: 'team', key: 'team', icon: 'users', title: `${bestPast ? 'Jour le plus fréquenté' : 'Jour d’équipe'} : ${dayName(best.d).toLowerCase()} ${shortDate(best.d)}`,
+  if (N && best.n >= Math.ceil(N / 2)) recs.push({ kind: 'team', key: 'team', icon: 'users', title: `${bestPast ? 'Jour le plus fréquenté' : 'Jour d’équipe'} : ${dayName(best.d).toLowerCase()} ${shortDate(best.d)}`,
     text: `${best.n}/${N} collaborateurs sur site${bestPast ? '.' : ' — à privilégier pour les rituels transverses (comité, démos).'}`,
     action: best.d !== sn.date ? { label: 'Afficher ce jour', type: 'goto', date: best.d } : null });
+  // Hidden bookings make free slots and low occupancy impossible to infer.
+  if (Remote.private) {
+    recs.unshift({ kind: 'info', key: 'scope', icon: 'info', title: ui('Scoped schedule', 'Planning filtré'),
+      text: ui('Only visible bookings count here. The server checks availability when you book a space.',
+        'Les calculs portent sur les réservations visibles. Le serveur vérifie la disponibilité lors de la réservation.') });
+    return recs;
+  }
   // War Room proposals: sensitive squads first, distinct slots, at most 2 cards
   const taken = [], room = [];
   const ranked = squadsOf(sn).slice().sort((a, b) => (b.uc.sensitive ? 1 : 0) - (a.uc.sensitive ? 1 : 0) || b.best / (b.size || 1) - a.best / (a.size || 1));
@@ -3109,6 +3120,7 @@ function renderPilot(sn) {
 function runRec(rec) {
   const a = rec?.action; if (!a) return;
   if (a.type === 'goto') { const t = timeForDay(a.date); stopPlay(); S.live = false; changeDay(a.date, t); return; }
+  if (Remote.private) return;
   if (a.type === 'book') {
     if (S.date < todayISO() || (S.date === todayISO() && a.slot[1] <= nowMin())) { toast('Créneau passé : réservation non créée'); refresh(); return; }
     const st = squadsOf(snap).find(x => x.uc.id === a.uc); if (!st) return;
@@ -4319,7 +4331,7 @@ function renderTeam(sn) {
     html += `<div class="grp"><div class="grp-h">${title}<em>${list.length}</em></div><ul class="plist">`;
     for (const e of list) {
       const p = sn.people[e.id], l = personLine(e, p);
-      const toggle = p.kind === 'remote' ? `<button type="button" class="mini" data-flag="${esc(e.id)}" title="${esc(ui(`Mark ${e.name} as on leave for this day`, `Marquer ${e.name} en congé ce jour`))}">${ui('Set leave', 'Congé')}</button>`
+      const toggle = Remote.private ? '' : p.kind === 'remote' ? `<button type="button" class="mini" data-flag="${esc(e.id)}" title="${esc(ui(`Mark ${e.name} as on leave for this day`, `Marquer ${e.name} en congé ce jour`))}">${ui('Set leave', 'Congé')}</button>`
         : p.kind === 'off' ? `<button type="button" class="mini" data-flag="${esc(e.id)}" title="${esc(ui(`Mark ${e.name} as remote again`, `Repasser ${e.name} en télétravail`))}">${ui('Set remote', 'Télétravail')}</button>` : '';
       html += `<li class="prow"><button type="button" class="pbtn" data-emp="${esc(e.id)}" title="${esc(e.role)}">
         <span class="avatar${p.kind === 'onsite' ? '' : ' dim'}" data-emp="${esc(e.id)}" style="--c:${esc(e.color)}" data-on="${p.kind === 'onsite' ? 1 : 0}">${esc(initials(e.name))}</span>
@@ -4725,14 +4737,17 @@ function submitForm(ev) {
   }
   const name = Store.emp(d.employeeId).name;
   if (Store.dayFlag(d.date, d.employeeId) === 'off') delete Store.d.dayStatus[d.date][d.employeeId];
-  if (editing) { Store.update(S.editingId, d); toast(`Réservation mise à jour · ${name}`); }
-  else { Store.add(d); toast(`${r.name} réservé${r.g === 'f' ? 'e' : ''} pour ${name} · ${fmt(d.start)}–${fmt(d.end)}`); }
+  if (editing) { Store.update(S.editingId, d); bookingNotice(`Réservation mise à jour · ${name}`); }
+  else { Store.add(d); bookingNotice(`${r.name} réservé${r.g === 'f' ? 'e' : ''} pour ${name} · ${fmt(d.start)}–${fmt(d.end)}`); }
   S.editingId = null;
   refresh();
   resetForm();
 }
 
 /* ---------- Toast ---------- */
+function bookingNotice(localMessage) {
+  toast(Remote.private ? ui('Saving schedule…', 'Enregistrement du planning…') : localMessage);
+}
 let toastTimer = null;
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.classList.add('show');
@@ -4863,6 +4878,7 @@ function bindUI() {
   let resetArm = null;
   const disarm = () => { reset.classList.remove('confirm'); reset.innerHTML = icon('reset'); reset.setAttribute('aria-label', RESET_LABEL); resetArm = null; };
   reset.addEventListener('click', () => {
+    if (Remote.private) return;
     if (!resetArm) {
       reset.classList.add('confirm'); reset.textContent = 'Confirmer ?';
       reset.setAttribute('aria-label', 'Confirmer la réinitialisation des données');
@@ -4988,6 +5004,7 @@ function bindUI() {
   $('teamPanel').addEventListener('click', e => {
     const fl = e.target.closest('[data-flag]');
     if (fl) {
+      if (Remote.private) return;
       const id = fl.dataset.flag, cur = Store.dayFlag(S.date, id);
       Store.setDayFlag(S.date, id, cur === 'off' ? null : 'off');
       toast(`${Store.emp(id).name} : ${cur === 'off' ? 'télétravail' : 'en congé'} (${dayWord(S.date).toLowerCase()})`);
@@ -5036,10 +5053,10 @@ function bindUI() {
     const en = e.target.closest('[data-end]');
     if (en) {
       if (!S.live) return;
-      const b = Store.get(en.dataset.end); if (!b) return;
+      const b = Store.get(en.dataset.end); if (!b || !Remote.canEdit(b.id)) return;
       const cut = Math.max(b.start, Math.floor(nowMin() / 5) * 5);
       if (cut - b.start < 5) Store.remove(b.id); else Store.update(b.id, { end: cut });
-      toast(`${RES[b.resourceId].name} libéré${RES[b.resourceId].g === 'f' ? 'e' : ''} à ${fmt(cut)}`);
+      bookingNotice(`${RES[b.resourceId].name} libéré${RES[b.resourceId].g === 'f' ? 'e' : ''} à ${fmt(cut)}`);
       if (S.editingId === b.id) S.editingId = null;
       refresh();
       if (!S.editingId) resetForm();
@@ -5060,7 +5077,7 @@ function bindUI() {
       }
       const id = del.dataset.del, n = Store.d.bookings.length;
       Store.remove(id);
-      if (Store.d.bookings.length < n) toast('Réservation supprimée');
+      if (Store.d.bookings.length < n) bookingNotice('Réservation supprimée');
       if (S.editingId === id) S.editingId = null;
       $('dList').__html = null;
       refresh();
