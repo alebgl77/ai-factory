@@ -179,6 +179,7 @@
           }
         },
         "litellmURL": {"type": "string"},
+        "costFX": {"type": "number", "exclusiveMinimum": 0},
         "litellmCredentials": {"$ref": "#/$defs/secretFile"},
         "litellmAdminKeySHA256": {"type": "string", "pattern": "^([0-9a-f]{64})?$"},
         "qdrantURL": {"type": "string"}
