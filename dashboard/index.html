@@ -1861,6 +1861,12 @@ function loadVisuals() {
     selected: () => faceView?.emp || VIS[S.selected]?.avatars[0]?.emp,
   });
   if (snap) updateScene(snap, true);
+  // An exchange can start before idle loading or before a data-saver opt-in.
+  if (demoPortraits()) {
+    for (const actor of encounter.actors) {
+      if (actor.group.visible && actor.emp) syncAvatarPortrait(actor, actor.emp);
+    }
+  }
   void applyAssetPack();
 }
 function loadVisualScript(src) {

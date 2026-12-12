@@ -1279,10 +1279,15 @@ if (!process.env.E2E_BASE_URL) {
   await mobile.waitForFunction(() => window.__appReady === true, null, { timeout: 30000 });
   await sceneReady(mobile);
   await seatDemoRoster(mobile);
+  await mobile.locator('#encounterOpen').click();
+  check('mobile exchange controls are visible without horizontal overflow', await mobile.locator('#encounterScenario').isVisible() &&
+    await mobile.locator('#encounterPanel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await mobile.locator('#encounterStart').click();
   await mobile.locator('#helpBtn').click();
   const optIn = mobile.getByRole('button', { name: /Économie de données/ });
   check('data saver keeps a usable scene without any optional pack', await optIn.isVisible() &&
-    packRequests.length === 0 && (await mountedSeatPortraits(mobile)).length === 0);
+    packRequests.length === 0 && (await mountedSeatPortraits(mobile)).length === 0 &&
+    JSON.stringify(await encounterPortraits(mobile)) === JSON.stringify([null, null]));
   await optIn.click();
   await mobile.keyboard.press('Escape');
   await mobile.waitForFunction(() => Object.values(window.__twin.VIS).flatMap(space => space.avatars)
@@ -1291,9 +1296,8 @@ if (!process.env.E2E_BASE_URL) {
     Object.values(window.__twin.VIS).some(space => space.avatars.some(avatar => avatar.emp === 'p02' && avatar.head.visible && !avatar.portrait))));
   check('mobile opt-in loads each pack once and decodes one image at a time', new Set(packRequests).size === 3 &&
     packRequests.length === 3 && await mobile.evaluate(() => window.visualDecodes.peak === 1), packRequests.join(', '));
-  await mobile.locator('#encounterOpen').click();
-  check('mobile exchange controls are visible without horizontal overflow', await mobile.locator('#encounterScenario').isVisible() &&
-    await mobile.locator('#encounterPanel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  check('an exchange already in progress gains the two correct portraits on opt-in',
+    JSON.stringify(await encounterPortraits(mobile)) === JSON.stringify(['factory-portrait-p01', 'factory-portrait-p10']));
   await mobile.keyboard.press('Escape');
   await mobile.locator('#tabFactory').click();
   await mobile.locator('#factoryPanel [data-csec="shadow"]').click();
