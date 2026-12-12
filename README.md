@@ -10,7 +10,7 @@ self-hosted stack for private pilots.
 
 **[Open the 3D demo](https://alebgl77.github.io/ai-factory/?lang=en)** · [Documentation](docs/README.md) · [Install](#local-quick-start-no-key-at-all) · [Architecture](docs/ARCHITECTURE.md) · [Technologies](#technology-stack)
 
-**[The ERP timed out. Should your agent retry?](https://alebgl77.github.io/ai-factory/docs/agent-approval.html)** Make three decisions and take the Gherkin scenarios back to your team.
+**[The ERP timed out. Should your agent retry?](https://alebgl77.github.io/ai-factory/docs/agent-approval.html)** Make three decisions in about 90 seconds, then [reproduce the result with the SDK](docs/ERP_BENCHMARK.md). See why changing the reference creates a second draft in the example ERP.
 
 <a href="https://alebgl77.github.io/ai-factory/docs/agent-approval.html"><img src="dashboard/docs/identity/cover.jpg" width="1280" alt="AI Factory. The ERP timed out. Should you retry? Three decisions, one draft order."></a>
 
