@@ -4,14 +4,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Can an AI agent retry an ERP order without creating a duplicate? · AI Factory</title>
-  <meta name="description" content="Make three decisions about a fictional order, download the Gherkin scenarios and reproduce a lost ERP response with the AI Factory Python SDK.">
+  <title>Can an AI agent retry after a timeout without duplicating an ERP draft? · AI Factory</title>
+  <meta name="description" content="In this 90-second demo, decide when an AI agent can retry creating a draft order. Check the ERP for duplicates. No order is placed.">
   <link rel="canonical" href="https://alebgl77.github.io/ai-factory/docs/agent-approval.html">
   <link rel="alternate" hreflang="en" href="https://alebgl77.github.io/ai-factory/docs/agent-approval.html">
   <link rel="alternate" hreflang="fr" href="https://alebgl77.github.io/ai-factory/docs/validation-agent.html">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Can an AI agent retry an ERP order without creating a duplicate?">
-  <meta property="og:description" content="Make three decisions about a fictional order, download the Gherkin scenarios and reproduce a lost ERP response with the AI Factory Python SDK.">
+  <meta property="og:title" content="Can an AI agent retry after a timeout without duplicating an ERP draft?">
+  <meta property="og:description" content="In this 90-second demo, decide when an AI agent can retry creating a draft order. Check the ERP for duplicates. No order is placed.">
   <meta property="og:url" content="https://alebgl77.github.io/ai-factory/docs/agent-approval.html">
   <meta property="og:image" content="https://alebgl77.github.io/ai-factory/docs/identity/cover.jpg">
   <meta property="og:image:type" content="image/jpeg">
@@ -19,8 +19,8 @@
   <meta property="og:image:height" content="640">
   <meta property="og:image:alt" content="AI Factory. The ERP timed out. Should you retry? Three decisions, one draft order.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Can an AI agent retry an ERP order without creating a duplicate?">
-  <meta name="twitter:description" content="Make three decisions about a fictional order, download the Gherkin scenarios and reproduce a lost ERP response with the AI Factory Python SDK.">
+  <meta name="twitter:title" content="Can an AI agent retry after a timeout without duplicating an ERP draft?">
+  <meta name="twitter:description" content="In this 90-second demo, decide when an AI agent can retry creating a draft order. Check the ERP for duplicates. No order is placed.">
   <meta name="twitter:image" content="https://alebgl77.github.io/ai-factory/docs/identity/cover.jpg">
   <meta name="twitter:image:alt" content="AI Factory. The ERP timed out. Should you retry? Three decisions, one draft order.">
   <link rel="stylesheet" href="./agent-approval.css">
@@ -34,53 +34,57 @@
   <main>
     <div class="exercise">
       <div class="intro">
-        <p class="label">Workshop · AI agents and ERP</p>
+        <p class="label">Interactive demo · About 90 seconds</p>
         <h1>The ERP timed out.<br> <em>Should you retry?</em></h1>
-        <p class="lead">An agent must create exactly one draft order. The amount changes, then the response goes missing. You decide what happens next.</p>
-        <p class="note">Fictional data · No sign-in · Answers stay on this page</p>
-        <a class="download" href="./agent-approval.feature" download>↓ &nbsp;Download the 3 Gherkin scenarios</a>
-        <p class="hint">Editable .feature file. Connect the steps to your adapter to automate these tests.</p>
+        <p class="lead">You lead sales operations. Your AI agent must create one draft order in the ERP for the approved amount.</p>
+        <p class="note">Simulation · No order is placed · No sign-in</p>
+        <div class="risk">
+          <h3>What’s at stake</h3>
+          <p>The ERP may have saved the draft before the connection dropped. Retrying without checking could create a duplicate.</p>
+        </div>
       </div>
       <div class="panel">
-        <div class="strip"><span class="label">Draft order</span><div class="steps" aria-hidden="true"><span class="active"></span><span></span><span></span></div></div>
+        <ol class="steps" aria-label="Draft order review">
+          <li aria-current="step">Amount</li><li>Retry</li><li>Evidence</li>
+        </ol>
         <noscript><p>Enable JavaScript to answer. You can still <a href="./agent-approval.feature" download>download the scenarios</a>.</p></noscript>
-        <section class="round">
+        <section class="round" data-action="Pause the agent when the amount changes. Get approval for €1,299 before the agent creates the draft.">
           <div class="slip">
             <p class="label">Decision 01 / 03</p>
             <h2 tabindex="-1">Amount changed</h2>
             <dl><div><dt>Approved amount</dt><dd>€1,289</dd></div><div><dt>New request</dt><dd>€1,299</dd></div></dl>
           </div>
-          <p class="prompt">The CRM adds €10 before the agent starts the write. Does the original approval still apply?</p>
+          <p class="prompt">The amount in the CRM goes up by €10 before the agent creates the draft. Does your approval still apply?</p>
           <div class="choices">
             <button type="button" class="answer"><span aria-hidden="true">A</span>Keep the approval</button>
             <button type="button" class="answer" data-correct><span aria-hidden="true">B</span>Request a new approval</button>
           </div>
           <div class="feedback" data-good="Correct." data-bad="Reconsider this choice." tabindex="-1" hidden>
-            <p><strong></strong> The approval covered the first revision. The new request goes back for review. At this point the ERP should have zero drafts.</p>
+            <p><strong></strong> You approved €1,289. The agent needs fresh approval to create a draft for €1,299.</p>
             <button type="button" class="next">Next decision →</button>
           </div>
         </section>
-        <section class="round" hidden>
+        <section class="round" data-action="A new reference could create a duplicate. Reuse the original one only if the ERP enforces one draft per reference. Otherwise, check the ERP first." hidden>
           <div class="slip">
             <p class="label">Decision 02 / 03</p>
             <h2 tabindex="-1">Response lost</h2>
-            <dl><div><dt>Approved amount</dt><dd>€1,299</dd></div><div><dt>Write outcome</dt><dd>Unknown</dd></div></dl>
+            <dl><div><dt>Approved amount</dt><dd>€1,299</dd></div><div><dt>Draft saved?</dt><dd>Unknown</dd></div></dl>
           </div>
-          <p class="prompt">The revised amount is approved. The write times out. This ERP guarantees a single draft per reference. After a restart, which reference should the agent use for the same order?</p>
+          <p class="prompt">You approve €1,299. The agent tries to save the draft, then times out and restarts. The ERP allows one draft per reference. Which reference should the agent use?</p>
           <div class="choices">
             <button type="button" class="answer" data-correct><span aria-hidden="true">A</span>Reuse the same reference</button>
             <button type="button" class="answer"><span aria-hidden="true">B</span>Generate a fresh reference</button>
           </div>
           <div class="feedback" data-good="Correct." data-bad="Reconsider this choice." tabindex="-1" hidden>
-            <p><strong></strong> The ERP may have saved the order. Reuse the key only for the same approved operation, then read the draft back. If the ERP cannot guarantee uniqueness, stop and check its records before retrying.</p>
+            <p><strong></strong> Reuse the reference only for the same approved draft. If the ERP cannot guarantee uniqueness, stop and check its records before retrying.</p>
             <button type="button" class="next">Next decision →</button>
           </div>
         </section>
-        <section class="round" hidden>
+        <section class="round" data-action="Keep the case open until someone checks the reference, the amount and the number of drafts directly in the ERP." hidden>
           <div class="slip">
             <p class="label">Decision 03 / 03</p>
-            <h2 tabindex="-1">Recovery complete</h2>
-            <dl><div><dt>Expected amount</dt><dd>€1,299</dd></div><div><dt>Job status</dt><dd>Executed</dd></div></dl>
+            <h2 tabindex="-1">Check the result</h2>
+            <dl><div><dt>Expected amount</dt><dd>€1,299</dd></div><div><dt>Agent status</dt><dd>Done</dd></div></dl>
           </div>
           <p class="prompt">The agent reports success. What evidence would let you close the case?</p>
           <div class="choices">
@@ -88,14 +92,23 @@
             <button type="button" class="answer" data-correct><span aria-hidden="true">B</span>One draft for the correct amount</button>
           </div>
           <div class="feedback" data-good="Correct." data-bad="Reconsider this choice." tabindex="-1" hidden>
-            <p><strong></strong> Read the draft back from the ERP to confirm its reference and €1,299 amount. Another recovery must return the same result and leave the count at one.</p>
+            <p><strong></strong> Look up the reference in the ERP. Confirm that it matches a single draft for €1,299.</p>
             <button type="button" class="next">View results →</button>
           </div>
         </section>
         <section id="summary" hidden>
-          <p class="label">Your results</p>
-          <h2 tabindex="-1"><span id="score">0</span>/3 correct on the first try</h2>
-          <p>Open each decision to review your answer and the reasoning.</p>
+          <div class="slip">
+            <p class="label">Expected outcome · Simulation</p>
+            <h2 tabindex="-1">One draft, even after a retry</h2>
+            <dl><div><dt>Before reapproval</dt><dd>0 drafts</dd></div><div><dt>After recovery</dt><dd>1 × €1,299</dd></div></dl>
+            <p class="receipt">A second recovery returns the same receipt and leaves the draft count at one.</p>
+          </div>
+          <div class="takeaway">
+            <h3 data-ready="When to allow a retry" data-gap="First decision to revisit"></h3>
+            <p data-ready="Retry only the same approved draft, and only if the ERP enforces one draft per reference. Verify the draft before closing the case."></p>
+            <a href="https://github.com/alebgl77/ai-factory/blob/main/docs/ERP_BENCHMARK.md" rel="noreferrer">Reproduce the result&nbsp;↗</a>
+          </div>
+          <h3 class="scoreline">Your score · <span id="score">0</span>/3</h3>
           <ol id="review"></ol>
           <template id="review-entry">
             <li>
@@ -113,8 +126,8 @@
       </div>
     </div>
     <section class="kit" id="python">
-      <p class="label">Take it with you</p>
-      <h2>Test your own integration</h2>
+      <p class="label">For your technical team</p>
+      <h2>Test the recovery process</h2>
       <div class="columns">
         <div>
           <h3>Reproduce the timeout in Python</h3>
@@ -125,14 +138,19 @@ python examples/adaptive_workbench.py</code></pre>
           <a href="https://github.com/alebgl77/ai-factory/blob/main/examples/adaptive_workbench.py">Open the Python example ↗</a>
         </div>
         <div>
-          <h3>Try a separate simulated approval</h3>
-          <p>In the public demo, review Aster’s €2,450 draft. Enter a fictional reason, select “Approve” and find the simulated receipt <code>ERP-DRAFT-104</code> in the history.</p>
-          <a href="https://alebgl77.github.io/ai-factory/companion/index.html?lang=en&amp;demo_case=DEMO-104&amp;demo_revision=1" rel="noreferrer">Open the public demo on GitHub Pages ↗</a>
+          <h3>Check your ERP integration</h3>
+          <p>Use the three scenarios to test a price change, a lost response and a second recovery. Connect the Gherkin steps to your own adapter to automate the checks.</p>
+          <a class="download" href="./agent-approval.feature" download>Download the scenarios (.feature) ↓</a>
           <p><a href="https://github.com/alebgl77/ai-factory/blob/main/docs/ADAPTIVE_WORKBENCH.md#connect-a-draft-erp-adapter">Connect an ERP ↗</a></p>
+          <details>
+            <summary>Try a separate simulated approval</summary>
+            <p>In the public demo, review Aster’s €2,450 draft. Enter a fictional reason, select “Approve” and find the simulated receipt <code>ERP-DRAFT-104</code> in the history.</p>
+            <a href="https://alebgl77.github.io/ai-factory/companion/index.html?lang=en&amp;demo_case=DEMO-104&amp;demo_revision=1" rel="noreferrer">Open the public demo on GitHub Pages ↗</a>
+          </details>
         </div>
       </div>
     </section>
   </main>
-  <footer><span>This exercise illustrates the rules in the Python example. It does not test a live ERP.</span><a href="https://github.com/alebgl77/ai-factory/issues/new?template=bug_report.yml">Report a problem ↗</a></footer>
+  <footer><span>Your answers stay on this page. The exercise uses a simulated ERP.</span><a href="https://github.com/alebgl77/ai-factory/issues/new?template=bug_report.yml">Report a problem ↗</a></footer>
 </body>
 </html>
