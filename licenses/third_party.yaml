@@ -385,7 +385,7 @@ tools:
     where: "scripts/scan_secrets.sh, scripts/inventory_github.py"
     source: https://github.com/gitleaks/gitleaks
   - name: playwright
-    version: 1.65.1
+    version: 1.65.2
     spdx: Apache-2.0
     license: Apache-2.0
     usage: build-time
