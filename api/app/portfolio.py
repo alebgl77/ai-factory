@@ -186,6 +186,10 @@ class RecoveryIn(Input):
     revision: Revision
 
 
+class TakeoverIn(Input):
+    revision: Revision
+
+
 class DelegationIn(Input):
     revision: Revision
     mode: Literal["manual", "automatic"]
@@ -265,6 +269,14 @@ class PortfolioContext:
             raise PortfolioError("portfolio_agent_blocked", status=403)
         if not self.ready_agent(task["unit"], agent_id):
             raise PortfolioError("portfolio_assignee_unavailable", status=422)
+
+    def employee_in(self, unit: str) -> str | None:
+        return next((identifier for own_unit, kind, identifier in self.own
+                     if own_unit == unit and kind == "employee"), None)
+
+    def owns_as_employee(self, task: dict[str, Any]) -> bool:
+        assignee = task.get("assignee") or {}
+        return assignee.get("kind") == "employee" and self.is_assignee(task)
 
     def can_block_unavailable_agent(self, task: dict[str, Any]) -> bool:
         unit = task["unit"]
@@ -573,19 +585,27 @@ def delegate_task(request: Request, parent_id: EntityID, data: DelegationIn, acc
         _ensure_visible(ctx, parent)
         unit = parent["unit"]
         manager = "manager" in ctx.roles.get(unit, ())
-        if not manager and (data.mode != "automatic" or not ctx.agent_subject or not ctx.is_assignee(parent)):
+        # A person who holds the parent task owns a hybrid mission: they may
+        # delegate parts of it like a manager. Each subtask still meets the
+        # unit's autonomy level before it starts.
+        mission_owner = ctx.owns_as_employee(parent)
+        agent_owner = ctx.agent_subject and ctx.is_assignee(parent)
+        if not manager and not mission_owner and (data.mode != "automatic" or not agent_owner):
             raise PortfolioError("portfolio_forbidden", status=403)
 
         assignee = parent["assignee"] or {}
-        if assignee.get("kind") != "agent":
-            raise PortfolioError("portfolio_parent_agent_required", status=422)
-        parent_agent = assignee["id"]
-        ctx.require_agent(parent, parent_agent)
+        if assignee.get("kind") not in {"agent", "employee"}:
+            raise PortfolioError("portfolio_parent_owner_required", status=422)
+        parent_agent = assignee["id"] if assignee["kind"] == "agent" else None
+        if parent_agent is not None:
+            ctx.require_agent(parent, parent_agent)
+        elif (unit, assignee["id"]) not in ctx.people:
+            raise PortfolioError("portfolio_assignee_unavailable", status=422)
         child_mode = "read_only" if parent["execution"] == "read_only" else "prepare"
         autonomy = ctx.autonomy_by_unit[unit][child_mode]
         if autonomy == "blocked":
             raise PortfolioError("portfolio_agent_blocked", status=403)
-        if autonomy != "autonomous" and not manager:
+        if autonomy != "autonomous" and not manager and not mission_owner:
             raise PortfolioError("portfolio_start_requires_review", status=403)
 
         if data.agent_id is not None:
@@ -595,9 +615,13 @@ def delegate_task(request: Request, parent_id: EntityID, data: DelegationIn, acc
         candidates = [agent_id for agent_id in ctx.agents if agent_id != parent_agent and ctx.ready_agent(unit, agent_id)]
         if not candidates:
             raise PortfolioError("portfolio_assignee_unavailable", status=422)
+
+        def same_case(agent_id: str) -> bool:
+            return parent_agent is not None and ctx.agent_cases[agent_id] == ctx.agent_cases[parent_agent]
+
         return min(candidates, key=lambda agent_id: (agent_id not in ctx.runner_available,
                                                       agent_id in ctx.runner_agents - ctx.runner_available,
-                                                      ctx.agent_cases[agent_id] != ctx.agent_cases[parent_agent],
+                                                      not same_case(agent_id),
                                                       child_load.get(agent_id, 0), agent_id))
 
     result = _store(request).delegate_task(
@@ -605,3 +629,24 @@ def delegate_task(request: Request, parent_id: EntityID, data: DelegationIn, acc
         {"title": data.title, "description": data.description, "delegation": data.mode}, ctx.actor, select,
         workbench_available=active_workbench(request.app) is not None)
     return {"parent": ctx.project_task(result["parent"]), "task": ctx.project_task(result["task"])}
+
+
+@router.post("/tasks/{task_id}/take-over")
+def take_over_task(request: Request, task_id: EntityID, data: TakeoverIn, access: Writer):
+    """Hand an agent's subtask to the mission owner, keeping its evidence and history."""
+    ctx = _context(request, access)
+
+    def authorize(task: dict[str, Any], parent: dict[str, Any]) -> dict[str, str]:
+        # The mission owner sees the subtasks of their mission, as in the snapshot.
+        if not ctx.owns_as_employee(parent):
+            _ensure_visible(ctx, task)
+        unit = task["unit"]
+        employee = ctx.employee_in(unit)
+        # Only a person can take work back, never another agent. The mission
+        # owner may always do it; a manager may do it if they work in the unit.
+        if employee is None or ctx.agent_subject or (
+                not ctx.owns_as_employee(parent) and "manager" not in ctx.roles.get(unit, ())):
+            raise PortfolioError("portfolio_forbidden", status=403)
+        return {"kind": "employee", "id": employee}
+
+    return ctx.project_task(_store(request).take_over_task(task_id, data.revision, ctx.actor, authorize))

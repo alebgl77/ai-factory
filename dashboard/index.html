@@ -26,6 +26,7 @@
 <script defer src="assets/factory-ideas.js"></script>
 <script defer src="assets/factory-console.js"></script>
 <script defer src="assets/factory-visuals.js"></script>
+<script defer src="assets/demo-modes.js"></script>
 <script>
   try { var p = JSON.parse(localStorage.getItem('aiFactoryRef.prefs') || '{}'); if (p.theme === 'light' || p.theme === 'dark') document.documentElement.setAttribute('data-theme', p.theme); } catch (e) {}
 </script>
@@ -49,7 +50,10 @@
           alt="" width="2172" height="724" decoding="async" fetchpriority="low">
       </template>
       <div class="demo-entry-intro">
-        <p class="demo-entry-kicker factory-name" id="demoEntryKicker">AI Factory · Démo publique</p>
+        <div class="demo-entry-bar">
+          <p class="demo-entry-kicker factory-name" id="demoEntryKicker">AI Factory · Démo publique</p>
+          <nav class="factory-modes" data-demo-modes="floor"></nav>
+        </div>
         <h2 class="demo-entry-title" id="demoEntryTitle">Le poste de pilotage de l’IA</h2>
         <p class="demo-entry-copy" id="demoEntryCopy">Explorez les projets, les décisions et les flux d’une organisation fictive.</p>
       </div>
@@ -3755,7 +3759,7 @@ function preparePortfolio() {
   const source = portfolioSource(), scope = portfolioScope();
   if (!portfolioView || portfolioView.source !== source || portfolioView.scope !== scope || portfolioView.language !== language) {
     portfolioView = { source, scope, language, status: source === 'api' ? 'loading' : source, filters: {}, data: null, pages: 1,
-      selected: '', editor: null, pending: null, viewer: null, message: null, usecases: [], expanded: new Set(), usageExpanded: false };
+      selected: '', editor: null, pending: null, viewer: null, message: null, usecases: [], expanded: new Set(), usageExpanded: false, replay: null };
   }
   const view = portfolioView;
   view.usecases = (SNAP?.registry || []).map(row => ({ id: row.id, name: row.name, unit: row.cost_center }));
@@ -3770,6 +3774,7 @@ const currentPortfolio = (view, request) => consoleKey === 'portfolio' && portfo
   view.pending === request && view.source === portfolioSource() && view.scope === portfolioScope() && view.language === language;
 function resetPortfolioSelection(view) {
   view.filters = {}; view.selected = ''; view.editor = null; view.message = null; view.expanded.clear(); view.usageExpanded = false; view.pages = 1;
+  view.replay = null;
 }
 async function readPortfolio(view, cursor) {
   const request = {}; view.pending = request;
@@ -3821,7 +3826,7 @@ function portfolioChoice(raw) {
   const [kind, id] = raw.split(':');
   const view = portfolioView;
   view.editor = null; view.message = null;
-  if (kind === 'task') view.selected = view.selected === id ? '' : id;
+  if (kind === 'task') { view.selected = view.selected === id ? '' : id; view.replay = null; }
   else {
     const selection = view.filters[kind] === id ? '' : id;
     if (kind === 'goal') view.filters.project = '';
@@ -3838,6 +3843,7 @@ function portfolioAction(raw) {
     void readPortfolio(view, view.data.next_cursor); return;
   }
   if (!view.data) return;
+  if (raw.startsWith('replay:')) { replayStep(view, raw.slice(7)); return; }
   view.message = null;
   if (raw === 'cancel') view.editor = null;
   else if (raw === 'clear') { view.selected = ''; view.editor = null; }
@@ -3849,7 +3855,9 @@ function portfolioAction(raw) {
       if (!row || !(name === 'delegate' ? engine.delegationOptions(data, row, view.source === 'demo').modes.length
         : engine.commands(data, row, view.source === 'demo').includes(name))) return;
       if (!['assign', 'submit', 'delegate', 'report_usage'].includes(name)) {
-        void writePortfolio(view, { collection: 'tasks', key, action: name, method: 'POST', body: { revision: row.revision, action: name } });
+        // A takeover has its own route; its body carries only the revision.
+        const body = name === 'take_over' ? { revision: row.revision } : { revision: row.revision, action: name };
+        void writePortfolio(view, { collection: 'tasks', key, action: name, method: 'POST', body });
         return;
       }
       view.editor = { collection: 'tasks', key, revision: row.revision, action: name, values: {} };
@@ -3864,12 +3872,35 @@ function portfolioAction(raw) {
   renderConsole();
   if (view.editor) $('cBody').querySelector('[data-portfolio-field]')?.focus();
 }
+// Moves the mission replay of the selected task. The controls stay focusable at either end and do nothing there.
+function replayStep(view, move) {
+  const mission = view.data.tasks.find(task => task.id === view.selected);
+  if (!mission) return;
+  const total = window.FactoryPortfolio.replay(view.data, mission).steps.length;
+  const current = view.replay?.task === mission.id ? Math.min(view.replay.step, total - 1) : 0;
+  const [name, value] = move.split(':');
+  const step = name === 'prev' ? current - 1 : name === 'next' ? current + 1 : name === 'goto' ? Number(value) : NaN;
+  if (!Number.isInteger(step) || step < 0 || step >= total) return;
+  view.replay = { task: mission.id, step, open: true };
+  renderConsole();
+}
+// The public demo links straight to the fictional hybrid mission and its replay.
+function showDemoMission() {
+  const view = portfolioView, mission = window.FactoryPortfolio.demoMission;
+  if (consoleKey !== 'portfolio' || view?.source !== 'demo' || !view.data?.tasks.some(task => task.id === mission)) return;
+  resetPortfolioSelection(view);
+  view.selected = mission; view.expanded.add(mission); view.replay = { task: mission, step: 0, open: true };
+  renderConsole();
+  const replay = $('cBody').querySelector('[data-portfolio-replay-summary]');
+  replay?.scrollIntoView({ block: 'start' });
+  replay?.focus({ preventScroll: true });
+}
 async function writePortfolio(view, change) {
   if (!change || view.pending) {
     view.message = portfolioInvalid; renderConsole(); return;
   }
   if (view.source === 'demo') {
-    if (window.FactoryPortfolio.applyDemo(view.data, change)) {
+    if (window.FactoryPortfolio.applyDemo(view.data, change, ui('You (demo)', 'Vous (démo)'))) {
       if (change.action === 'delegate') view.expanded.add(change.key);
       view.editor = null; view.message = ['Demo change recorded in this tab.', 'Modification de démo consignée dans cet onglet.'];
     }
@@ -3878,7 +3909,8 @@ async function writePortfolio(view, change) {
   }
   if (view.source !== 'api') return;
   const request = {}; view.pending = request; renderConsole();
-  const url = '/portfolio/' + change.collection + (change.action ? `/${change.key}/${change.action === 'delegate' ? 'subagents' : 'commands'}` : change.method === 'PUT' ? `/${change.key}` : '');
+  const route = { delegate: 'subagents', take_over: 'take-over' }[change.action] || 'commands';
+  const url = '/portfolio/' + change.collection + (change.action ? `/${change.key}/${route}` : change.method === 'PUT' ? `/${change.key}` : '');
   const response = await apiFetch(url, { method: change.method, body: JSON.stringify(change.body), mode: 'same-origin', redirect: 'error' }, 5000);
   if (!currentPortfolio(view, request)) return;
   view.pending = null;
@@ -4229,7 +4261,7 @@ function setHTMLKeepFocus(root, html) {
   if (root.__html === html) return;
   root.__html = html;
   const a = document.activeElement;
-  const k = root.contains(a) ? ['flag', 'emp', 'res', 'edit', 'end', 'del', 'att', 'preset', 'day', 'uc', 'rec', 'export', 'csec', 'cact', 'f', 'shadowAction', 'shadowField', 'shadowFilter', 'activityOpen', 'activityFilter', 'activityRetry', 'portfolioOpen', 'portfolioChoice', 'portfolioDetail', 'portfolioFilter', 'portfolioAction', 'portfolioField', 'ideasOpen', 'assistOpen'].find(x => a.dataset[x] !== undefined) : null;
+  const k = root.contains(a) ? ['flag', 'emp', 'res', 'edit', 'end', 'del', 'att', 'preset', 'day', 'uc', 'rec', 'export', 'csec', 'cact', 'f', 'shadowAction', 'shadowField', 'shadowFilter', 'activityOpen', 'activityFilter', 'activityRetry', 'portfolioOpen', 'portfolioChoice', 'portfolioDetail', 'portfolioFilter', 'portfolioAction', 'portfolioField', 'portfolioReplaySummary', 'ideasOpen', 'assistOpen'].find(x => a.dataset[x] !== undefined) : null;
   const v = k && a.dataset[k];
   root.innerHTML = html;
   if (k) {
@@ -4815,6 +4847,13 @@ function togglePlay() {
 
 function bindUI() {
   $('demoProjects').addEventListener('click', () => openConsole('portfolio'));
+  // The demo mode bar reaches the Portfolio without reloading the floor.
+  document.addEventListener('factorymodes:navigate', event => {
+    const page = event.detail.page;
+    if (page === 'projects' || page === 'mission') openConsole('portfolio');
+    if (page === 'mission') showDemoMission();
+    if (['projects', 'mission', 'floor'].includes(page)) event.preventDefault();
+  });
   $('fallbackSpaces').addEventListener('click', () => {
     setTab('spaces');
     $('tabSpaces').focus();
@@ -4974,6 +5013,10 @@ function bindUI() {
       else portfolioView.expanded.delete(key);
     }
     if (e.target.matches?.('[data-portfolio-usage]') && e.target.isConnected && portfolioView) portfolioView.usageExpanded = e.target.open;
+    const mission = e.target.dataset?.portfolioReplay;
+    if (mission && e.target.isConnected && portfolioView) {
+      portfolioView.replay = { step: portfolioView.replay?.task === mission ? portfolioView.replay.step : 0, task: mission, open: e.target.open };
+    }
   }, true);
   $('cBody').addEventListener('submit', e => {
     if (e.target.matches('[data-portfolio-form]') && portfolioView?.editor) {
@@ -5334,6 +5377,14 @@ async function boot() {
   // Debug / automation hook (read-only use recommended)
   window.__twin = { pov: { get active() { return POV.active; }, get animating() { return !!POV.anim; }, get pos() { return POV.pos && { x: POV.pos.x, z: POV.pos.z }; }, get yaw() { return POV.yaw; }, get target() { return POV.target; }, get zone() { return POV.zone; }, get boxes() { return POV.boxes.length; }, keys: POV.keys, enter: enterPov, exit: exitPov, blocked: povBlocked, free: povFree }, S, Store, refresh, setView, viewPose, get camera() { return camera; }, get controls() { return controls; }, get renderer() { return renderer; }, VIS, RES, resState, personAt, get UC() { return UC; }, squadsOf, recommendations, setLens, setTab, openConsole, closeConsole, get snap() { return snap; }, get SNAP() { return SNAP; }, get source() { return SNAP_SOURCE; }, get EMPLOYEES() { return EMPLOYEES; } };
   if (hideOnBoot) protectedOffline();
+  else if (['portfolio', 'mission'].includes(new URLSearchParams(location.search).get('open'))) {
+    // Linked from another demo page: open the Portfolio, or the demo mission's replay, once, then keep a clean address.
+    openConsole('portfolio');
+    if (new URLSearchParams(location.search).get('open') === 'mission') showDemoMission();
+    const url = new URL(location.href);
+    url.searchParams.delete('open');
+    try { history.replaceState(history.state, '', url); } catch (e) {}  // file:// restrictions vary by browser
+  }
   requestAnimationFrame(() => setTimeout(startScene, 0));
 }
 boot();

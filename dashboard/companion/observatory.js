@@ -290,14 +290,19 @@
         });
         const same = scenario.levels.every(row => row.outcome === 'blocked');
         const eligible = scenario.levels.some(row => row.outcome === 'service_eligible');
-        explanation.textContent = same
-          ? t('All three paths stop. Changing autonomy cannot lift this hold.',
-            'Les trois niveaux sont bloqués. Changer d’autonomie ne lève pas ce blocage.')
-          : eligible
-            ? t('Delegation assumes a verified relay and an independent service identity. No approval or write is sent.',
-              'La délégation suppose un relais vérifié et une identité de service indépendante. Aucun accord ni ordre d’écriture n’est envoyé.')
-            : t('This proposal cannot be delegated. The simulation changes no approval.',
-              'Cette proposition ne peut pas être déléguée. La simulation ne modifie aucun accord.');
+        // A decided case holds every variant by design. Say so, and point to where the comparison works.
+        const closed = same && scenario.levels[0].reason === 'case_closed';
+        explanation.textContent = closed
+          ? t('This case is already decided, so every scenario stops here. Pick a case that still awaits review to compare autonomy levels.',
+            'Ce dossier est déjà tranché : chaque scénario s’arrête ici. Choisissez un dossier encore en attente de revue pour comparer les niveaux d’autonomie.')
+          : same
+            ? t('All three paths stop. Changing autonomy cannot lift this hold.',
+              'Les trois niveaux sont bloqués. Changer d’autonomie ne lève pas ce blocage.')
+            : eligible
+              ? t('Delegation assumes a verified relay and an independent service identity. No approval or write is sent.',
+                'La délégation suppose un relais vérifié et une identité de service indépendante. Aucun accord ni ordre d’écriture n’est envoyé.')
+              : t('This proposal cannot be delegated. The simulation changes no approval.',
+                'Cette proposition ne peut pas être déléguée. La simulation ne modifie aucun accord.');
       };
       selector.addEventListener('change', () => {
         variants.set(item.case_id, selector.value);

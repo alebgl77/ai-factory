@@ -405,6 +405,8 @@
       show(`${name}-view`, name === view);
     }
     const observing = view === 'observatory';
+    const modes = document.querySelector('[data-demo-modes]');
+    if (modes) modes.dataset.demoModes = observing ? 'observatory' : 'desk';
     for (const [id, key] of [['page-title', observing ? 'observatoryTitle' : 'title'],
       ['workspace-intro', observing ? 'observatoryIntro' : 'intro']]) {
       byId(id).dataset.i18n = key;
@@ -588,6 +590,14 @@
   for (const view of ['queue', 'chat', 'observatory']) {
     byId(`${view}-tab`).addEventListener('click', () => tab(view));
   }
+  // The mode bar switches between the desk and the Observatory without reloading the workspace.
+  document.addEventListener('factorymodes:navigate', event => {
+    const view = { desk: 'queue', observatory: 'observatory' }[event.detail.page];
+    if (!view || byId(`${view}-tab`).disabled) return;
+    event.preventDefault();
+    tab(view);
+    byId(`${view}-tab`).focus({ preventScroll: true });
+  });
   // The browser may restore this document from history after a change of identity.
   window.addEventListener('pagehide', () => {
     if (staticMode) clearObservatory();

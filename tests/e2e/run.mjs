@@ -883,7 +883,7 @@ if (!process.env.E2E_BASE_URL) {
   await protectedPortfolio.getByText('Modification consignée.', { exact: true }).waitFor();
   const taskWrite = portfolioRequests.find(request => request.path === '/api/v1/portfolio/tasks');
   check('protected task and subagent creation leave identifiers to the server',
-    delegateWrite?.body?.revision === 1 && delegateWrite.body.mode === 'automatic' && delegateWrite.body.description === '' && !Object.hasOwn(delegateWrite.body, 'id') &&
+    delegateWrite?.body?.revision === 5 && delegateWrite.body.mode === 'automatic' && delegateWrite.body.description === '' && !Object.hasOwn(delegateWrite.body, 'id') &&
     taskWrite?.body?.unit === 'delivery' && !Object.hasOwn(taskWrite.body, 'id'));
   workbenchOutcome = 'waiting';
   portfolioWorkbenchEnabled = false;
@@ -1220,6 +1220,35 @@ if (!process.env.E2E_BASE_URL) {
   check('demo supports both delegation modes, preserves the folded hierarchy and enforces four children',
     await group.locator('.portfolio-task').count() === 4 && await group.getAttribute('open') !== null &&
     await demoPortfolio.locator(`[data-portfolio-action="command:delegate:${portfolioId(21)}"]`).count() === 0);
+  const mission = demoPortfolio.locator(`[data-portfolio-parent="${portfolioId(32)}"]`);
+  check('a mission held by a person shows which delegated work is waiting for a person',
+    /1 (?:waiting for a person|en attente d’une personne)/.test(await mission.locator('summary').textContent()));
+  await mission.locator('summary').click();
+  await planTask(demoPortfolio, 32).click();
+  check('the mission owner can delegate from a task held by a person',
+    await demoPortfolio.locator(`[data-portfolio-action="command:delegate:${portfolioId(32)}"]`).isVisible());
+  await planTask(demoPortfolio, 30).click();
+  await demoPortfolio.locator(`[data-portfolio-action="command:take_over:${portfolioId(30)}"]`).click();
+  const takenOver = await demoPortfolio.locator('[data-portfolio-detail]').textContent();
+  check('taking over an agent subtask keeps its tokens and hands it to the mission owner',
+    takenOver.includes('505') && takenOver.includes('Camille Laurent') && /(?:Taken over from|Repris à)/.test(takenOver) &&
+    await demoPortfolio.locator(`[data-portfolio-action="command:take_over:${portfolioId(30)}"]`).count() === 0);
+  await planTask(demoPortfolio, 32).click();
+  const missionReplay = demoPortfolio.locator(`[data-portfolio-replay="${portfolioId(32)}"]`);
+  await missionReplay.locator('summary').click();
+  await missionReplay.locator('.portfolio-replay-log button').last().click();
+  const replayNow = missionReplay.locator('.portfolio-replay-controls p');
+  check('the mission replay records the takeover as its twelfth change and keeps the record complete',
+    /12 (?:recorded changes|modifications enregistrées) · (?:Record complete|Historique complet)/.test(await missionReplay.locator('summary').textContent()) &&
+    /(?:Step 12 of 12|Étape 12 sur 12)/.test(await replayNow.textContent()) &&
+    /(?:Taken over by a person|Reprise par une personne) · /.test(await replayNow.textContent()) &&
+    await missionReplay.locator('[data-portfolio-action="replay:next"]').getAttribute('aria-disabled') === 'true');
+  await missionReplay.locator('[data-portfolio-action="replay:prev"]').focus();
+  await staticPage.keyboard.press('Enter');
+  check('the replay steps back with the keyboard and keeps focus on its control',
+    /(?:Step 11 of 12|Étape 11 sur 12)/.test(await replayNow.textContent()) &&
+    await staticPage.evaluate(() => document.activeElement?.dataset.portfolioAction === 'replay:prev') &&
+    await missionReplay.locator('.portfolio-replay-state li[data-changed]').count() === 1);
   await planTask(demoPortfolio, 26).click();
   const demoCommand = action => demoPortfolio.locator(`[data-portfolio-action="command:${action}:${portfolioId(26)}"]`);
   await demoCommand('assign').click();
@@ -1660,6 +1689,21 @@ if (!process.env.E2E_BASE_URL) {
             return false;
           }
         }));
+        await demo.goto(`${pagesRoot}docs/flow-lab.html?lang=${targetLocale}`);
+        const modeBar = demo.getByRole('navigation', { name: targetLocale === 'en' ? 'Demo modes' : 'Modes de la démo' });
+        await modeBar.getByRole('button', { name: targetLocale === 'en' ? 'Operate' : 'Piloter', exact: true }).click();
+        await modeBar.getByRole('link', { name: targetLocale === 'en' ? /^Projects and tasks/ : /^Projets et tâches/ }).click();
+        await demo.locator('.portfolio[data-portfolio-state="demo"]').waitFor();
+        check(`${mode}: the mode bar opens the Portfolio on the floor at the Pages subpath and keeps a clean address`,
+          demo.url() === `${pagesRoot}index.html?lang=${targetLocale}`, demo.url());
+        await demo.goto(`${pagesRoot}docs/flow-lab.html?lang=${targetLocale}`);
+        await modeBar.getByRole('button', { name: targetLocale === 'en' ? /^Replay/ : /^Rejouer/ }).click();
+        await modeBar.getByRole('link', { name: targetLocale === 'en' ? /^Mission replay/ : /^Rejeu de mission/ }).click();
+        const pagesReplay = demo.locator(`[data-portfolio-replay="${portfolioId(32)}"]`);
+        await pagesReplay.waitFor();
+        check(`${mode}: Replay mode opens the demo mission replay on the floor with a complete record`,
+          demo.url() === `${pagesRoot}index.html?lang=${targetLocale}` && await pagesReplay.evaluate(node => node.open) &&
+          /(?:Record complete|Historique complet)/.test(await pagesReplay.locator('summary').textContent()), demo.url());
         check(`${mode}: public shortcuts need no API and raise no JavaScript error`,
           !requests.some(url => new URL(url).pathname.includes('/api/')) && failures.length === 0, failures.join(' | '));
       } finally {

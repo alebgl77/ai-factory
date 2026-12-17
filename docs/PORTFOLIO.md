@@ -42,6 +42,18 @@ When an agent's evaluation is revoked, the agent loses access to its Portfolio a
 
 A manager can select a distinct eligible sub-agent or use automatic selection. The server prefers the same use case, then the agent with the fewest child tasks on that parent, then the agent identifier. The assigned agent can request automatic selection when the child mode is autonomous. The parent must be in progress. Children stay in the same BU and project, with one delegation level and at most four children over the parent's lifetime, including cancellations. A child inherits technical review and can read or prepare work. The parent can be submitted after all children have completed or been canceled.
 
+### Hybrid missions and takeover
+
+A person can own the parent task. When an employee holds a task in progress, they can delegate up to four subtasks to agents of the BU, manually or automatically, as a manager can. The BU autonomy level still applies to each subtask: under human review, the manager authorizes its start.
+
+The mission owner, or a manager who is a member of the BU, can **take over** an agent's open subtask (`ready`, `in_progress` or `blocked`). The subtask moves to that person in progress. Its evidence, measured tokens, engine result and history stay on it, and `taken_over_from` records the agent and the revision taken. A running engine claim is revoked in the same transaction, so a result that arrives later is discarded, and the agent loses access to the subtask. Sensitive work still goes through the Workbench handoff.
+
+### Mission replay
+
+The detail of a task with subtasks offers **Replay the mission**. It merges the recorded changes of the task and of its subtasks, oldest first, and steps through them one at a time with the status of each task after that step. Each change raises a task's revision by one and writes one history event keyed by task and revision. The replay checks that the events of each task form an unbroken chain from revision 1 to the current revision, that the last recorded status matches the task, and that the mission recorded one delegation per subtask in view. A broken chain marks the record as inconsistent. The API returns the latest 20 events of each task: older revisions, or delegated subtasks outside the viewer's scope, mark the record as partial instead.
+
+The check shows that the replay matches the stored history. It does not sign that history: anyone with write access to the database could rewrite both.
+
 ## Built-in runner
 
 The runner processes read and preparation subtasks assigned to configured agents. It waits for dependencies and enforces BU autonomy policy before each attempt. For a human-reviewed start, the manager authorizes it in the Portfolio.
@@ -96,6 +108,7 @@ An external runner can authenticate through the proxy with a service account per
 | `POST /api/v1/portfolio/tasks/{id}/commands` | `{revision, action: "submit", evidence?, tokens?}` by the assigned person or agent |
 | `POST /api/v1/portfolio/tasks/{id}/recover-workbench` | `{revision}` by a global administrator to reset an eligible legacy task. |
 | `POST /api/v1/portfolio/tasks/{id}/subagents` | `{revision, mode, title, description?, agent_id?}`. Use `manual` with `agent_id` or `automatic` for server selection. The response includes `parent` and `task`. |
+| `POST /api/v1/portfolio/tasks/{id}/take-over` | `{revision}` by the mission owner, or a manager who is a member of the BU, on an agent's open subtask. Returns the subtask, now held by that person. |
 
 Human users see all strategic titles and states. A project outside their BUs returns only `title` and `state`. A goal with no project in their BUs returns only `title` and `status` (`met`, `unmet` or `unmeasured`). Participating BUs and global admins can see details. Agents see the goals and projects attached to their authorized assignments independently of task pagination.
 

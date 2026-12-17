@@ -9,6 +9,12 @@
   const adviceTitle = summary.querySelector('.takeaway h3');
   const advice = summary.querySelector('.takeaway p');
   const restart = document.getElementById('restart');
+  const outcomeCopy = document.getElementById('outcome-copy');
+  const say = key => outcomeCopy.content.querySelector(`[data-key="${key}"]`).textContent.trim();
+  const correctIn = name => {
+    const round = rounds.find(item => item.dataset.outcome === name);
+    return round.querySelector('.chosen') === round.querySelector('[data-correct]');
+  };
 
   // Use the localized answers and feedback already shown in each round.
   function answerText(button) {
@@ -45,6 +51,26 @@
     advice.textContent = firstGap ?? advice.dataset.ready;
   }
 
+  // The summary shows what the ERP holds after these answers, as in docs/ERP_BENCHMARK.md:
+  // the old approval writes the old amount, a fresh reference after a saved write adds a draft.
+  function renderOutcome() {
+    const reapproved = correctIn('amount');
+    const sameReference = correctIn('reference');
+    const checked = correctIn('evidence');
+    const sound = reapproved && sameReference;
+    const title = sound ? 'ok' : reapproved ? 'duplicate' : sameReference ? 'stale' : 'both';
+    document.getElementById('outcome-title').textContent = say(`title-${title}`);
+    document.getElementById('outcome-drafts').textContent =
+      `${sameReference ? 1 : 2} × ${say(reapproved ? 'amount-approved' : 'amount-stale')}`;
+    document.getElementById('outcome-case').textContent =
+      say(checked ? (sound ? 'case-checked-ok' : 'case-checked-gap') : 'case-trusted');
+    const detail = sound ? [say('detail-ok')]
+      : [reapproved ? '' : say('detail-stale'), sameReference ? '' : say('detail-duplicate')].filter(Boolean);
+    if (!checked) detail.push(say(sound ? 'trusted-ok' : 'trusted-gap'));
+    else if (!sound) detail.push(say('checked-gap'));
+    document.getElementById('outcome-detail').textContent = detail.join(' ');
+  }
+
   function show(index) {
     rounds.forEach((round, i) => { round.hidden = i !== index; });
     summary.hidden = index !== rounds.length;
@@ -75,7 +101,10 @@
     });
     round.querySelector('.next').addEventListener('click', () => {
       if (feedback.hidden) return;
-      if (index === rounds.length - 1) renderReview();
+      if (index === rounds.length - 1) {
+        renderOutcome();
+        renderReview();
+      }
       show(index + 1);
     });
   });

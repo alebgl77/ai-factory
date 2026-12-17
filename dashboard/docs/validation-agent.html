@@ -25,11 +25,13 @@
   <meta name="twitter:image:alt" content="AI Factory. L’ERP ne répond plus. Faut-il réessayer ? Trois décisions pour un seul brouillon de commande.">
   <link rel="stylesheet" href="./agent-approval.css">
   <link rel="stylesheet" href="../assets/demo-identity.css">
+  <script defer src="../assets/demo-modes.js"></script>
   <script defer src="./agent-approval.js"></script>
 </head>
 <body>
   <header class="factory-bar">
     <a class="brand factory-name" href="../?lang=fr">AI Factory</a>
+    <nav class="factory-modes" data-demo-modes="erp"></nav>
     <nav><a href="./index.html">Guide</a><a href="./agent-approval.html" lang="en" hreflang="en">English</a><a href="https://github.com/alebgl77/ai-factory">GitHub ↗</a></nav>
   </header>
   <main>
@@ -49,7 +51,7 @@
           <li aria-current="step">Montant</li><li>Relance</li><li>Preuve</li>
         </ol>
         <noscript><p>Activez JavaScript pour répondre. Vous pouvez aussi <a href="./validation-agent.feature" download>télécharger les scénarios</a>.</p></noscript>
-        <section class="round" data-action="Suspendez la création du brouillon dès que le montant change. Demandez une nouvelle validation pour les 1 299 €.">
+        <section class="round" data-outcome="amount" data-action="Suspendez la création du brouillon dès que le montant change. Demandez une nouvelle validation pour les 1 299 €.">
           <div class="slip">
             <p class="label">Décision 01 / 03</p>
             <h2 tabindex="-1">Montant modifié</h2>
@@ -65,7 +67,7 @@
             <button type="button" class="next">Décision suivante →</button>
           </div>
         </section>
-        <section class="round" data-action="Une nouvelle référence risque de créer un doublon. Réutilisez la référence initiale seulement si l’ERP garantit un seul brouillon par référence. Sinon, vérifiez d’abord l’ERP." hidden>
+        <section class="round" data-outcome="reference" data-action="Une nouvelle référence risque de créer un doublon. Réutilisez la référence initiale seulement si l’ERP garantit un seul brouillon par référence. Sinon, vérifiez d’abord l’ERP." hidden>
           <div class="slip">
             <p class="label">Décision 02 / 03</p>
             <h2 tabindex="-1">Réponse perdue</h2>
@@ -81,7 +83,7 @@
             <button type="button" class="next">Décision suivante →</button>
           </div>
         </section>
-        <section class="round" data-action="Gardez le dossier ouvert jusqu’à la vérification de la référence, du montant et du nombre de brouillons directement dans l’ERP." hidden>
+        <section class="round" data-outcome="evidence" data-action="Gardez le dossier ouvert jusqu’à la vérification de la référence, du montant et du nombre de brouillons directement dans l’ERP." hidden>
           <div class="slip">
             <p class="label">Décision 03 / 03</p>
             <h2 tabindex="-1">Vérifier le résultat</h2>
@@ -99,11 +101,29 @@
         </section>
         <section id="summary" hidden>
           <div class="slip">
-            <p class="label">Résultat attendu · Simulation</p>
-            <h2 tabindex="-1">Un seul brouillon après relance</h2>
-            <dl><div><dt>Avant l’accord</dt><dd>0 brouillon</dd></div><div><dt>Après la reprise</dt><dd>1 × 1 299 €</dd></div></dl>
-            <p class="receipt">Une seconde reprise renvoie le même reçu. L’ERP conserve un seul brouillon.</p>
+            <p class="label">Votre résultat · Simulation</p>
+            <h2 tabindex="-1" id="outcome-title">Un seul brouillon après relance</h2>
+            <dl><div><dt>Brouillons dans l’ERP</dt><dd id="outcome-drafts">1 × 1 299 €</dd></div><div><dt>Dossier</dt><dd id="outcome-case">Clos après contrôle ERP</dd></div></dl>
+            <p class="receipt" id="outcome-detail">L’agent s’est arrêté au changement de montant, puis a réutilisé la référence après la coupure. Une seconde reprise renvoie le même reçu. L’ERP conserve un seul brouillon.</p>
           </div>
+          <!-- Ce que contient l’ERP après les réponses du visiteur. Mêmes résultats que docs/fr/ERP_BENCHMARK.md. -->
+          <template id="outcome-copy">
+            <span data-key="amount-approved">1 299 €</span>
+            <span data-key="amount-stale">1 289 €</span>
+            <span data-key="title-ok">Un seul brouillon après relance</span>
+            <span data-key="title-duplicate">Deux brouillons pour une seule commande</span>
+            <span data-key="title-stale">Un brouillon à l’ancien montant</span>
+            <span data-key="title-both">Deux brouillons à l’ancien montant</span>
+            <span data-key="detail-ok">L’agent s’est arrêté au changement de montant, puis a réutilisé la référence après la coupure. Une seconde reprise renvoie le même reçu. L’ERP conserve un seul brouillon.</span>
+            <span data-key="detail-stale">L’agent a conservé votre accord pour 1 289 € et a saisi ce montant. Le CRM demande désormais 1 299 €.</span>
+            <span data-key="detail-duplicate">La première saisie avait abouti dans l’ERP. La nouvelle référence a créé un second brouillon.</span>
+            <span data-key="case-checked-ok">Clos après contrôle ERP</span>
+            <span data-key="case-checked-gap">Laissé ouvert</span>
+            <span data-key="case-trusted">Clos sans contrôle</span>
+            <span data-key="checked-gap">Votre contrôle dans l’ERP l’a révélé : le dossier reste ouvert.</span>
+            <span data-key="trusted-ok">Le message de l’agent a clos le dossier. L’ERP est juste, mais personne ne l’a vérifié.</span>
+            <span data-key="trusted-gap">Le message de l’agent a clos le dossier. Personne n’a vérifié l’ERP : le problème passe inaperçu.</span>
+          </template>
           <div class="takeaway">
             <h3 data-ready="Quand autoriser la relance" data-gap="Première décision à revoir"></h3>
             <p data-ready="Autorisez la relance pour le même brouillon approuvé si l’ERP garantit l’unicité de la référence. Vérifiez le brouillon avant de clore le dossier."></p>

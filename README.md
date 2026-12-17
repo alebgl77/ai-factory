@@ -4,7 +4,7 @@
 
 **Who takes over when an agent gets stuck?**
 
-Open **Projects and tasks** on the 3D floor. Follow an assignment, see what blocks it and inspect the evidence the agents returned. The browser demo uses fictional data. No account or model key required.
+Open **Projects and tasks** on the 3D floor. Camille shares a mission with two agents. One is still working, the other is blocked and waits for a person. Take that subtask back: it returns to Camille with its token count, and the mission replay records the takeover. The browser demo uses fictional data. No account or model key required.
 
 **[Open the 3D demo](https://alebgl77.github.io/ai-factory/?lang=en)** · [Install](#local-quick-start-no-key-at-all) · [Architecture](docs/ARCHITECTURE.md) · [Technologies](#technologies) · [Documentation](docs/README.md)
 
@@ -13,14 +13,20 @@ Open **Projects and tasks** on the 3D floor. Follow an assignment, see what bloc
 <a href="https://alebgl77.github.io/ai-factory/docs/agent-approval.html"><img src="dashboard/docs/identity/cover.jpg" width="1280" alt="AI Factory. The ERP timed out. Should you retry? Three decisions, one draft order."></a>
 
 <details>
-<summary>Other demo paths and recordings</summary>
+<summary>The three demo modes and recordings</summary>
 
-| Explore the public demo | What to try |
-|---|---|
-| **Agents** | Open **Projects and tasks** in the [3D demo](https://alebgl77.github.io/ai-factory/?lang=en). Expand a task to see delegated work and its token usage. |
-| **Decisions** | Review a fictional ERP draft in the [Decision Companion](https://alebgl77.github.io/ai-factory/companion/index.html?lang=en&demo_case=DEMO-104&demo_revision=1). Record a rationale and find the simulated receipt in the history. |
-| **Governance** | [Open the decision observatory](https://alebgl77.github.io/ai-factory/companion/index.html?lang=en&view=observatory). Compare three autonomy levels on the same draft, remove a required proof, then inspect costs and export the evidence. |
-| **Models** | Run a routing scenario in the [AI Flow Lab](https://alebgl77.github.io/ai-factory/docs/flow-lab.html?lang=en) and inspect the token and latency estimates. |
+Every demo page shares the same bar: **Explore**, **Operate**, **Replay**.
+
+| Mode | Page | What to try |
+|---|---|---|
+| **Explore** | [3D floor](https://alebgl77.github.io/ai-factory/?lang=en) | Walk through it in first person (`M`) and switch between the Status, Use cases and Occupancy views. |
+| **Operate** | [Projects and tasks](https://alebgl77.github.io/ai-factory/?lang=en&open=portfolio) | Expand a mission to see delegated work, its tokens and what waits for a person. Take a subtask back from an agent. |
+| | [Decision desk](https://alebgl77.github.io/ai-factory/companion/index.html?lang=en&demo_case=DEMO-104&demo_revision=1) | Review a fictional ERP draft. Record a rationale and find the simulated receipt in the history. |
+| | [Release review](https://alebgl77.github.io/ai-factory/exercise/?lang=en) | Business, risk and platform decide whether a fictional model ships. |
+| **Replay** | [Mission replay](https://alebgl77.github.io/ai-factory/?lang=en&open=mission) | Step through Camille's mission change by change and see where each task stood. The replay checks that every revision has its recorded change. |
+| | [ERP retry](https://alebgl77.github.io/ai-factory/docs/agent-approval.html) | Make three decisions and see what the ERP holds afterwards: one draft, a duplicate or the old amount. |
+| | [Decision observatory](https://alebgl77.github.io/ai-factory/companion/index.html?lang=en&view=observatory) | Compare three autonomy levels on the same draft, remove a required proof, then inspect costs and export the evidence. |
+| | [AI Flow Lab](https://alebgl77.github.io/ai-factory/docs/flow-lab.html?lang=en) | Run a routing scenario and inspect the token and latency estimates. |
 
 The demo runs in the browser with fictional data and needs no provider keys. [Visual guide to the five workflows](https://alebgl77.github.io/ai-factory/docs/index.en.html#visual-tour)
 

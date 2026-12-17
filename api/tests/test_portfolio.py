@@ -427,3 +427,83 @@ def test_automatic_delegation_review_and_load_balance(tmp_path):
     command(api, first, who("marketing-agent-subject", "relation-agent"), "start", 403)
     second = delegate(api, result["parent"], REL_MANAGER, 22)["task"]
     assert second["assignee"]["id"] == "ag-support-research"
+
+
+OPS_BOB = who("bob", "ops")
+OPS_MANAGER_PERSON = who("bob", "ops", "ops-manager")
+
+
+def take_over(api, row, actor, status=200):
+    return post(api, f"/tasks/{row['id']}/take-over", actor, {"revision": row["revision"]}, status)
+
+
+def test_person_owns_a_hybrid_mission_and_takes_a_subtask_back(tmp_path):
+    api = make_client(tmp_path)
+    mission = task(api, 20, project(api), title="Customer triage mission")
+    mission = assign(api, mission, OPS_MANAGER, "employee", "p01")
+    delegate(api, mission, OPS_PERSON, 21, 409)  # a mission is shared once it is in progress
+    mission = command(api, mission, OPS_PERSON, "start")
+
+    # Only the person who holds the mission, or a manager, splits it.
+    delegate(api, mission, OPS_BOB, 21, 404)
+    delegate(api, mission, OPS_AGENT, 21, 404)
+    result = delegate(api, mission, OPS_PERSON, 21)
+    subtask, mission = result["task"], result["parent"]
+    assert subtask["assignee"] == {"kind": "agent", "id": "ag-doc-research"}
+    assert subtask["parent_task_id"] == mission["id"] and subtask["execution"] == "prepare"
+    # The owner delegated, but the BU still decides when an agent may start.
+    assert subtask["autonomy"] == "human_review" and not subtask["start_authorized"]
+    assert mission["history"][0]["action"] == "delegate_task"
+    assert command(api, subtask, OPS_AGENT, "start", 403)["detail"] == "portfolio_start_requires_review"
+    command(api, subtask, OPS_PERSON, "authorize_start", 404)  # commands stay with the assignee and managers
+    subtask = command(api, subtask, OPS_MANAGER, "authorize_start")
+    subtask = command(api, subtask, OPS_AGENT, "start")
+    subtask = command(api, subtask, OPS_AGENT, "report_usage", tokens={"input": 120, "output": 30})
+    assert {row["id"] for row in snapshot(api, OPS_PERSON)["tasks"]} == {mission["id"], subtask["id"]}
+    assert command(api, mission, OPS_PERSON, "submit", 409)["detail"] == "delegated_tasks_incomplete"
+
+    # Neither a colleague, nor the agent itself, nor a manager without a seat in the unit takes it.
+    take_over(api, subtask, OPS_BOB, 404)
+    take_over(api, subtask, OPS_AGENT, 403)
+    take_over(api, subtask, OPS_MANAGER, 403)
+    take_over(api, {**subtask, "revision": 1}, OPS_PERSON, 409)
+    take_over(api, mission, OPS_PERSON, 409)
+
+    taken = take_over(api, subtask, OPS_PERSON)
+    assert taken["assignee"] == {"kind": "employee", "id": "p01"} and taken["status"] == "in_progress"
+    assert taken["taken_over_from"] == {"kind": "agent", "id": "ag-doc-research", "revision": subtask["revision"]}
+    assert taken["tokens"]["total"] == 150  # the agent's measured work stays on the record
+    assert [event["action"] for event in taken["history"][:2]] == ["take_over", "report_usage"]
+    assert taken["history"][0]["actor"] != "alice"
+    # The agent lost the subtask: a late result can no longer land.
+    command(api, subtask, OPS_AGENT, "submit", 404)
+    assert snapshot(api, OPS_AGENT)["tasks"] == []
+    take_over(api, taken, OPS_PERSON, 409)
+    command(api, taken, OPS_PERSON, "report_usage", 403, tokens={"input": 121, "output": 30})
+
+    done = command(api, taken, OPS_PERSON, "submit",
+                   evidence=[{"kind": "work", "ref": "TRIAGE-1", "label": "Checked by hand"}])
+    assert done["status"] == "done" and done["tokens"]["total"] == 150
+    mission = next(row for row in snapshot(api, OPS_PERSON)["tasks"] if row["id"] == mission["id"])
+    assert command(api, mission, OPS_PERSON, "submit")["status"] == "done"
+
+
+def test_blocked_autonomy_still_applies_to_a_person_who_delegates(tmp_path):
+    api = make_client(tmp_path, portfolio_autonomy={OPS: {"prepare": "blocked", "read_only": "autonomous"}})
+    mission = assign(api, task(api, 20, project(api)), OPS_MANAGER, "employee", "p01")
+    mission = command(api, mission, OPS_PERSON, "start")
+    assert delegate(api, mission, OPS_PERSON, 21, 403)["detail"] == "portfolio_agent_blocked"
+    assert delegate(api, mission, OPS_MANAGER, 21, 403)["detail"] == "portfolio_agent_blocked"
+
+
+def test_manager_with_a_seat_in_the_unit_takes_over_for_the_owner(tmp_path):
+    api = make_client(tmp_path, portfolio_autonomy={OPS: {"prepare": "autonomous"}})
+    mission = assign(api, task(api, 20, project(api)), OPS_MANAGER, "employee", "p01")
+    mission = command(api, mission, OPS_PERSON, "start")
+    subtask = delegate(api, mission, OPS_MANAGER, 21, mode="manual", agent_id="ag-doc-research")["task"]
+    assert subtask["autonomy"] == "autonomous" and subtask["delegation"] == "manual"
+    subtask = command(api, subtask, OPS_AGENT, "start")
+    taken = take_over(api, subtask, OPS_MANAGER_PERSON)
+    assert taken["assignee"] == {"kind": "employee", "id": "p02"}
+    command(api, taken, OPS_PERSON, "submit", 404)
+    assert command(api, taken, OPS_MANAGER_PERSON, "submit")["status"] == "done"

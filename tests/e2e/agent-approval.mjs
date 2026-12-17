@@ -39,8 +39,23 @@ async function exercise(lang, slug, width) {
   const current = page.locator('.steps [aria-current="step"]');
   const advice = page.locator('.takeaway p');
   await fits();
-  for (const [choices, score, gap] of [
-    [[0, 1, 0], 0, 0], [[1, 1, 1], 2, 1], [[1, 0, 0], 2, 2], [[1, 0, 1], 3, null],
+  // The summary reports what the ERP holds after these answers, before the score.
+  const outcomes = {
+    en: {
+      both: ['Two drafts at the old amount', '2×€1,289', 'Closedunchecked'],
+      duplicate: ['Two drafts for one order', '2×€1,299', 'Keptopen'],
+      unchecked: ['One draft, even after a retry', '1×€1,299', 'Closedunchecked'],
+      ok: ['One draft, even after a retry', '1×€1,299', 'ClosedafteranERPcheck'],
+    },
+    fr: {
+      both: ['Deux brouillons à l’ancien montant', '2×1289€', 'Clossanscontrôle'],
+      duplicate: ['Deux brouillons pour une seule commande', '2×1299€', 'Laisséouvert'],
+      unchecked: ['Un seul brouillon après relance', '1×1299€', 'Clossanscontrôle'],
+      ok: ['Un seul brouillon après relance', '1×1299€', 'ClosaprèscontrôleERP'],
+    },
+  }[lang];
+  for (const [choices, score, gap, outcome] of [
+    [[0, 1, 0], 0, 0, 'both'], [[1, 1, 1], 2, 1, 'duplicate'], [[1, 0, 0], 2, 2, 'unchecked'], [[1, 0, 1], 3, null, 'ok'],
   ]) {
     const answers = [];
     for (const index of choices) {
@@ -62,9 +77,14 @@ async function exercise(lang, slug, width) {
     assert.equal(await current.count(), 0);
     assert.equal(await page.locator('.steps .complete').count(), 3);
     assert.ok(await proof.isVisible());
-    const outcome = await page.locator('#summary dd').allTextContents();
-    assert.deepEqual(outcome.map(value => value.replace(/\s/g, '')),
-      lang === 'en' ? ['0drafts', '1×€1,299'] : ['0brouillon', '1×1299€']);
+    const [title, drafts, closing] = outcomes[outcome];
+    assert.equal(await page.locator('#outcome-title').textContent(), title);
+    assert.deepEqual((await page.locator('#summary dd').allTextContents()).map(value => value.replace(/\s/g, '')), [drafts, closing]);
+    const detail = await page.locator('#outcome-detail').textContent();
+    assert.equal(/1,289|1\u202f289/.test(detail), !choices[0]);
+    assert.equal(/second draft|second brouillon/.test(detail), choices[1] === 1);
+    assert.equal(/nobody checked|personne n’a vérifié|personne ne l’a vérifié/i.test(detail), !choices[2]);
+    assert.equal(/case stays open|dossier reste ouvert/.test(detail), outcome === 'duplicate');
     const suggested = gap === null ? await advice.getAttribute('data-ready') :
       await page.locator('.round').nth(gap).getAttribute('data-action');
     assert.ok(suggested);
@@ -88,6 +108,12 @@ async function exercise(lang, slug, width) {
     assert.equal(await page.locator('.answer:disabled, .chosen').count(), 0);
     assert.equal(await page.locator('#score').textContent(), '0');
   }
+  const modes = page.getByRole('navigation', { name: lang === 'en' ? 'Demo modes' : 'Modes de la démo' });
+  await modes.getByRole('button', { name: lang === 'en' ? 'Replay (current mode)' : 'Rejouer (mode actuel)' }).click();
+  assert.equal(await modes.locator('a[aria-current="page"]').getAttribute('href'), page.url());
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.factory-modes-panel:popover-open').count(), 0);
+  await fits();
   assert.deepEqual(errors, []);
   await page.close();
 }

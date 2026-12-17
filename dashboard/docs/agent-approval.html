@@ -25,11 +25,13 @@
   <meta name="twitter:image:alt" content="AI Factory. The ERP timed out. Should you retry? Three decisions, one draft order.">
   <link rel="stylesheet" href="./agent-approval.css">
   <link rel="stylesheet" href="../assets/demo-identity.css">
+  <script defer src="../assets/demo-modes.js"></script>
   <script defer src="./agent-approval.js"></script>
 </head>
 <body>
   <header class="factory-bar">
     <a class="brand factory-name" href="../?lang=en">AI Factory</a>
+    <nav class="factory-modes" data-demo-modes="erp"></nav>
     <nav><a href="./index.en.html">Guide</a><a href="./validation-agent.html" lang="fr" hreflang="fr">Français</a><a href="https://github.com/alebgl77/ai-factory">GitHub ↗</a></nav>
   </header>
   <main>
@@ -49,7 +51,7 @@
           <li aria-current="step">Amount</li><li>Retry</li><li>Evidence</li>
         </ol>
         <noscript><p>Enable JavaScript to answer. You can still <a href="./agent-approval.feature" download>download the scenarios</a>.</p></noscript>
-        <section class="round" data-action="Pause the agent when the amount changes. Get approval for €1,299 before the agent creates the draft.">
+        <section class="round" data-outcome="amount" data-action="Pause the agent when the amount changes. Get approval for €1,299 before the agent creates the draft.">
           <div class="slip">
             <p class="label">Decision 01 / 03</p>
             <h2 tabindex="-1">Amount changed</h2>
@@ -65,7 +67,7 @@
             <button type="button" class="next">Next decision →</button>
           </div>
         </section>
-        <section class="round" data-action="A new reference could create a duplicate. Reuse the original one only if the ERP enforces one draft per reference. Otherwise, check the ERP first." hidden>
+        <section class="round" data-outcome="reference" data-action="A new reference could create a duplicate. Reuse the original one only if the ERP enforces one draft per reference. Otherwise, check the ERP first." hidden>
           <div class="slip">
             <p class="label">Decision 02 / 03</p>
             <h2 tabindex="-1">Response lost</h2>
@@ -81,7 +83,7 @@
             <button type="button" class="next">Next decision →</button>
           </div>
         </section>
-        <section class="round" data-action="Keep the case open until someone checks the reference, the amount and the number of drafts directly in the ERP." hidden>
+        <section class="round" data-outcome="evidence" data-action="Keep the case open until someone checks the reference, the amount and the number of drafts directly in the ERP." hidden>
           <div class="slip">
             <p class="label">Decision 03 / 03</p>
             <h2 tabindex="-1">Check the result</h2>
@@ -99,11 +101,29 @@
         </section>
         <section id="summary" hidden>
           <div class="slip">
-            <p class="label">Expected outcome · Simulation</p>
-            <h2 tabindex="-1">One draft, even after a retry</h2>
-            <dl><div><dt>Before reapproval</dt><dd>0 drafts</dd></div><div><dt>After recovery</dt><dd>1 × €1,299</dd></div></dl>
-            <p class="receipt">A second recovery returns the same receipt and leaves the draft count at one.</p>
+            <p class="label">Your outcome · Simulation</p>
+            <h2 tabindex="-1" id="outcome-title">One draft, even after a retry</h2>
+            <dl><div><dt>Drafts in the ERP</dt><dd id="outcome-drafts">1 × €1,299</dd></div><div><dt>Case</dt><dd id="outcome-case">Closed after an ERP check</dd></div></dl>
+            <p class="receipt" id="outcome-detail">The agent paused when the amount changed, then reused the reference after the timeout. A second recovery returns the same receipt and leaves the draft count at one.</p>
           </div>
+          <!-- What the ERP holds after the visitor's own answers. Same outcomes as docs/ERP_BENCHMARK.md. -->
+          <template id="outcome-copy">
+            <span data-key="amount-approved">€1,299</span>
+            <span data-key="amount-stale">€1,289</span>
+            <span data-key="title-ok">One draft, even after a retry</span>
+            <span data-key="title-duplicate">Two drafts for one order</span>
+            <span data-key="title-stale">A draft at the old amount</span>
+            <span data-key="title-both">Two drafts at the old amount</span>
+            <span data-key="detail-ok">The agent paused when the amount changed, then reused the reference after the timeout. A second recovery returns the same receipt and leaves the draft count at one.</span>
+            <span data-key="detail-stale">The agent kept your approval for €1,289 and wrote that amount. The CRM now asks for €1,299.</span>
+            <span data-key="detail-duplicate">The first save had reached the ERP. The fresh reference created a second draft.</span>
+            <span data-key="case-checked-ok">Closed after an ERP check</span>
+            <span data-key="case-checked-gap">Kept open</span>
+            <span data-key="case-trusted">Closed unchecked</span>
+            <span data-key="checked-gap">Your ERP check found it, so the case stays open.</span>
+            <span data-key="trusted-ok">The agent’s message closed the case. The ERP is right, but nobody checked it.</span>
+            <span data-key="trusted-gap">The agent’s message closed the case. Nobody checked the ERP, so the problem goes unnoticed.</span>
+          </template>
           <div class="takeaway">
             <h3 data-ready="When to allow a retry" data-gap="First decision to revisit"></h3>
             <p data-ready="Retry only the same approved draft, and only if the ERP enforces one draft per reference. Verify the draft before closing the case."></p>

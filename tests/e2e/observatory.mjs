@@ -59,7 +59,11 @@ async function exercise(lang, width) {
   await choose('DEMO-103');
   assert.deepEqual(await outcomes(), ['blocked', 'blocked', 'blocked']);
   assert.ok(await page.locator('.obs-report .obs-warning').isVisible());
+  const holdReason = () => page.locator('.obs-levels + [role="status"]').textContent();
+  assert.doesNotMatch(await holdReason(), /already decided|déjà tranché/);
   await choose('DEMO-102');
+  assert.deepEqual(await outcomes(), ['blocked', 'blocked', 'blocked']);
+  assert.match(await holdReason(), lang === 'fr' ? /déjà tranché/ : /already decided/);
   await panel('history');
   assert.equal(await page.locator('.obs-history li').count(), 2);
   assert.match(await page.locator('.obs-history li').first().textContent(), lang === 'fr' ? /Approuvé/ : /Approved/);

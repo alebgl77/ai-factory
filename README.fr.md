@@ -4,7 +4,7 @@
 
 **Qui prend la suite quand un agent reste bloqué ?**
 
-Dans l’usine 3D, ouvrez **Projets et tâches**. Suivez une mission, ses dépendances et les preuves remises par les agents. Les données sont fictives. Aucun compte ni clé de modèle ne sont nécessaires.
+Dans l’usine 3D, ouvrez **Projets et tâches**. Camille partage une mission avec deux agents. L’un travaille encore, l’autre est bloqué et attend une personne. Reprenez cette sous-tâche : elle revient à Camille avec son décompte de tokens, et le rejeu de la mission enregistre la reprise. Les données sont fictives. Aucun compte ni clé de modèle ne sont nécessaires.
 
 **[Ouvrir l’usine 3D](https://alebgl77.github.io/ai-factory/?lang=fr)** · [Installation](#démarrage-local-sans-aucune-clé) · [Architecture](docs/fr/ARCHITECTURE.md) · [Technologies](#technologies) · [Documentation](docs/fr/README.md)
 
@@ -13,14 +13,20 @@ Dans l’usine 3D, ouvrez **Projets et tâches**. Suivez une mission, ses dépen
 <a href="https://alebgl77.github.io/ai-factory/docs/validation-agent.html"><img src="dashboard/docs/identity/cover.jpg" width="1280" alt="AI Factory. L’ERP ne répond plus. Faut-il réessayer ? Trois décisions pour un seul brouillon de commande."></a>
 
 <details>
-<summary>Autres parcours et démonstrations enregistrées</summary>
+<summary>Les trois modes de la démo et les démonstrations enregistrées</summary>
 
-| Explorer la démo publique | À essayer |
-|---|---|
-| **Agents** | Ouvrez **Projets et tâches** dans la [démo 3D](https://alebgl77.github.io/ai-factory/?lang=fr). Dépliez une tâche pour suivre le travail délégué et sa consommation de tokens. |
-| **Décisions** | Examinez un brouillon ERP fictif dans le [Compagnon de décision](https://alebgl77.github.io/ai-factory/companion/index.html?lang=fr&demo_case=DEMO-104&demo_revision=1). Saisissez un motif et retrouvez le reçu simulé dans l’historique. |
-| **Gouvernance** | [Ouvrez l’Observatoire des décisions](https://alebgl77.github.io/ai-factory/companion/index.html?lang=fr&view=observatory). Comparez trois niveaux d’autonomie sur le même brouillon, simulez une preuve manquante, puis examinez les coûts et exportez les preuves. |
-| **Modèles** | Lancez un scénario de routage dans le [Laboratoire de flux](https://alebgl77.github.io/ai-factory/docs/flow-lab.html?lang=fr) et consultez les estimations de tokens et de latence. |
+Toutes les pages de la démo partagent la même barre : **Explorer**, **Piloter**, **Rejouer**.
+
+| Mode | Page | À essayer |
+|---|---|---|
+| **Explorer** | [Usine 3D](https://alebgl77.github.io/ai-factory/?lang=fr) | Parcourez-la à la première personne (`M`) et passez d’une vue à l’autre : Statut, Use cases, Occupation. |
+| **Piloter** | [Projets et tâches](https://alebgl77.github.io/ai-factory/?lang=fr&open=portfolio) | Dépliez une mission pour voir le travail délégué, ses tokens et ce qui attend une personne. Reprenez une sous-tâche à un agent. |
+| | [Bureau de décision](https://alebgl77.github.io/ai-factory/companion/index.html?lang=fr&demo_case=DEMO-104&demo_revision=1) | Examinez un brouillon ERP fictif. Saisissez un motif et retrouvez le reçu simulé dans l’historique. |
+| | [Revue de mise en production](https://alebgl77.github.io/ai-factory/exercise/?lang=fr) | Métier, risque et plateforme décident si un modèle fictif part en production. |
+| **Rejouer** | [Rejeu de mission](https://alebgl77.github.io/ai-factory/?lang=fr&open=mission) | Parcourez la mission de Camille modification par modification et voyez où en était chaque tâche. Le rejeu vérifie que chaque révision a sa modification enregistrée. |
+| | [Relance ERP](https://alebgl77.github.io/ai-factory/docs/validation-agent.html) | Prenez trois décisions et voyez ce que contient l’ERP ensuite : un brouillon, un doublon ou l’ancien montant. |
+| | [Observatoire des décisions](https://alebgl77.github.io/ai-factory/companion/index.html?lang=fr&view=observatory) | Comparez trois niveaux d’autonomie sur le même brouillon, simulez une preuve manquante, puis examinez les coûts et exportez les preuves. |
+| | [Laboratoire de flux](https://alebgl77.github.io/ai-factory/docs/flow-lab.html?lang=fr) | Lancez un scénario de routage et consultez les estimations de tokens et de latence. |
 
 La démo utilise des données fictives dans le navigateur et fonctionne sans clé fournisseur. [Guide visuel des cinq circuits](https://alebgl77.github.io/ai-factory/docs/index.html#visual-tour)
 

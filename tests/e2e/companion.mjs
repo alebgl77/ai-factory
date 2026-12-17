@@ -9,7 +9,7 @@ let chromium;
 try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = createRequire(import.meta.url)('playwright')); }
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const sources = new Map([
-  'assets/factory-demo-decision.js', 'assets/demo-identity.css',
+  'assets/factory-demo-decision.js', 'assets/demo-identity.css', 'assets/demo-modes.js',
   'companion/index.html', 'companion/companion.css', 'companion/companion.js', 'companion/demo.js',
   'companion/demo-policies.js', 'companion/observatory.css', 'companion/observatory-model.js', 'companion/observatory.js',
   'companion/handoff.css', 'companion/handoff.js', 'companion/vendor/qrcode.js',
@@ -258,6 +258,18 @@ try {
   const receiptHash = await demo.evaluate(() => window.FactoryDemoProofs['DEMO-104'].receipt_hash);
   assert.ok((await demo.locator('#observatory-view').textContent()).includes(receiptHash));
   assert.doesNotMatch(await demo.locator('#observatory-view').textContent(), /concordants|Rapprochement utile|Texte brut/);
+  // The mode bar follows the tab and returns to the desk in place, without reloading the local decisions.
+  const modes = demo.getByRole('navigation', { name: 'Modes de la démo' });
+  assert.equal(await modes.getByRole('button', { name: 'Rejouer (mode actuel)' }).count(), 1);
+  await demo.evaluate(() => { window.__sameDocument = true; });
+  await modes.getByRole('button', { name: /^Piloter/ }).click();
+  await modes.getByRole('link', { name: /^Bureau de décision/ }).click();
+  assert.equal(await demo.locator('#queue-tab').getAttribute('aria-pressed'), 'true');
+  assert.equal(await modes.getByRole('button', { name: 'Piloter (mode actuel)' }).count(), 1);
+  assert.equal(await demo.evaluate(() => window.__sameDocument), true);
+  assert.equal(await demo.locator('#observatory-view').textContent(), '');
+  await demo.locator('#observatory-tab').click();
+  await demo.locator('#obs-case').waitFor();
   await demo.locator('#queue-tab').click();
   assert.equal(await demo.locator('#observatory-view').textContent(), '');
   await demo.goto(`${file.href}?lang=en&view=observatory&demo_case=DEMO-104&demo_revision=1`);

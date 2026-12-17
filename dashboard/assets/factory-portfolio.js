@@ -64,6 +64,7 @@
         (row.runner_available === undefined || typeof row.runner_available === 'boolean') &&
         (row.runner_result == null || text(row.runner_result, 4000)) &&
         (row.runner_error == null || Object.hasOwn(RUNNER_ERROR, row.runner_error)) &&
+        (row.taken_over_from == null || (row.taken_over_from.kind === 'agent' && ref(row.taken_over_from.id) && revision(row.taken_over_from.revision))) &&
         timestamp(row.runner_started_at) && timestamp(row.runner_finished_at) &&
         (row.parent_task_id === null ? row.delegation === null : id(row.parent_task_id) && ['manual', 'automatic'].includes(row.delegation)) &&
         (row.tokens === null || (row.tokens && amount(row.tokens.input) && amount(row.tokens.output) && row.tokens.total === row.tokens.input + row.tokens.output))) ||
@@ -94,6 +95,14 @@
     const agents = [{ id: 'quality-agent', label: t('Quality Agent', 'Agent Qualité'), unit: 'delivery', ready: true },
       { id: 'retrieval-agent', label: t('Retrieval Agent', 'Agent Recherche'), unit: 'delivery', ready: true },
       { id: 'platform-agent', label: 'Agent Ops', unit: 'platform', ready: true }, { id: 'audit-agent', label: 'Agent Audit', unit: 'governance', ready: true }];
+    // The recorded changes of each mission (tasks 21, 23 and 32) and of its subtasks: one event per revision,
+    // as the API writes them. A subtask is created just before its mission records the delegation.
+    const ago = minutes => new Date(now - minutes * 60000).toISOString();
+    const event = (action, status, actor, revision, minutes) => ({ action, status, actor, revision, at: ago(minutes) });
+    const camille = people[0].label, quality = agents[0].label, retrieval = agents[1].label;
+    const engine = t('Sub-agent engine', 'Moteur des sous-agents');
+    const recorded = events => ({ revision: events.length, history: events.reverse() });  // The API lists the latest change first.
+
     const autonomy_by_unit = {
       delivery: { read_only: 'autonomous', prepare: 'autonomous', sensitive: 'human_review' },
       platform: { read_only: 'autonomous', prepare: 'human_review', sensitive: 'human_review' },
@@ -118,11 +127,23 @@
     });
     const tasks = [
       task(21, 10, 'delivery', t('Prepare the RAG evidence', 'Préparer les preuves RAG'), t('Produce a reusable comparison for the technical review.', 'Produire un comparatif réutilisable pour la revue technique.'), 3, 'in_progress',
-        { execution: 'prepare', technical: true, priority: 'high', assignee: { kind: 'agent', id: 'quality-agent' } }),
+        { execution: 'prepare', technical: true, priority: 'high', assignee: { kind: 'agent', id: 'quality-agent' }, ...recorded([
+          event('create', 'planned', camille, 1, 4380), event('assign', 'ready', camille, 2, 4370), event('start', 'in_progress', quality, 3, 4300),
+          event('delegate_task', 'in_progress', camille, 4, 4289.98), event('delegate_task', 'in_progress', quality, 5, 1439.98)]) }),
       task(22, 10, 'delivery', t('Qualify the pilot requests', 'Qualifier les demandes du pilote'), t('Select representative cases for the acceptance test.', 'Sélectionner des cas représentatifs pour la recette.'), 2, 'ready',
         { assignee: { kind: 'employee', id: 'camille' } }),
+      // A hybrid mission: Camille holds task 32 and shares it with two agents (tasks 30 and 31).
+      task(32, 10, 'delivery', t('Assemble the acceptance sample', 'Constituer l’échantillon de recette'),
+        t('Combine the shortlisted requests and their consent checks for the acceptance test.',
+          'Réunir les demandes retenues et leurs vérifications de consentement pour la recette.'), 3, 'in_progress',
+        { assignee: { kind: 'employee', id: 'camille' }, ...recorded([
+          event('create', 'planned', camille, 1, 1560), event('assign', 'ready', camille, 2, 1550), event('start', 'in_progress', camille, 3, 1540),
+          event('delegate_task', 'in_progress', camille, 4, 1529.98), event('delegate_task', 'in_progress', camille, 5, 1519.98)]) }),
       task(23, 10, 'delivery', t('Check the ERP handoff', 'Vérifier le passage de relais ERP'), t('Prepare the review inputs for the separately controlled action.', 'Préparer les éléments de revue pour l’action soumise à validation séparée.'), -1, 'blocked',
-        { execution: 'sensitive', priority: 'critical', assignee: { kind: 'agent', id: 'quality-agent' }, dependency_ids: [demoId(21)], dependencies_ready: false }),
+        { execution: 'sensitive', priority: 'critical', assignee: { kind: 'agent', id: 'quality-agent' }, dependency_ids: [demoId(21)], dependencies_ready: false, ...recorded([
+          event('create', 'planned', camille, 1, 2880), event('assign', 'ready', camille, 2, 2870), event('authorize_start', 'ready', camille, 3, 2860),
+          event('start', 'in_progress', quality, 4, 2850), event('delegate_task', 'in_progress', camille, 5, 2839.98),
+          event('block', 'blocked', quality, 6, 2600)]) }),
       task(24, 11, 'governance', t('Review the evidence plan', 'Revoir le plan de preuves'), t('Check that the evidence can be reviewed independently.', 'Vérifier que les preuves peuvent être relues indépendamment.'), 4, 'review',
         { execution: 'prepare', technical: true, assignee: { kind: 'agent', id: 'audit-agent' },
           evidence: [{ kind: 'work', label: t('Audit checklist', 'Liste de contrôle d’audit'), ref: 'DEMO-24' }] }),
@@ -130,15 +151,32 @@
         { assignee: { kind: 'employee', id: 'sarah' } }),
       task(26, 11, 'platform', t('Set up evidence indexing', 'Configurer l’indexation des preuves'), t('Assign the work to a person or an eligible preparation agent.', 'Confier le travail à une personne ou à un agent de préparation autorisé.'), 9, 'planned', { execution: 'prepare', technical: true }),
       task(27, 10, 'delivery', t('Measure retrieval consistency', 'Mesurer la cohérence de recherche'), '', 2, 'in_progress',
-        { execution: 'prepare', technical: true, assignee: { kind: 'agent', id: 'retrieval-agent' }, parent_task_id: demoId(21), delegation: 'automatic' }),
+        { execution: 'prepare', technical: true, assignee: { kind: 'agent', id: 'retrieval-agent' }, parent_task_id: demoId(21), delegation: 'automatic', ...recorded([
+          event('create', 'ready', quality, 1, 1440), event('start', 'in_progress', retrieval, 2, 1430)]) }),
       task(28, 10, 'delivery', t('Inventory RAG sources', 'Inventorier les sources RAG'), '', 2, 'done',
         { execution: 'prepare', technical: true, assignee: { kind: 'agent', id: 'retrieval-agent' }, parent_task_id: demoId(21), delegation: 'manual',
-          tokens: { input: 590, output: 130, total: 720, source: 'agent_reported' }, evidence: [{ kind: 'file', label: t('Source inventory', 'Inventaire des sources'), ref: 'DEMO-RAG-01' }] }),
+          tokens: { input: 590, output: 130, total: 720, source: 'agent_reported' }, evidence: [{ kind: 'file', label: t('Source inventory', 'Inventaire des sources'), ref: 'DEMO-RAG-01' }], ...recorded([
+            event('create', 'ready', camille, 1, 4290), event('start', 'in_progress', retrieval, 2, 4280), event('submit', 'review', retrieval, 3, 2900),
+            event('approve', 'done', camille, 4, 2800)]) }),
       task(29, 10, 'delivery', t('Verify the Aster CRM event', 'Vérifier l’événement CRM Aster'),
         t('Confirm that Aster’s fictional opportunity was marked won before the draft order is reviewed.',
           'Confirmer que l’opportunité fictive d’Aster est gagnée avant la revue de la commande brouillon.'), -1, 'done',
         { execution: 'prepare', assignee: { kind: 'agent', id: 'retrieval-agent' }, parent_task_id: demoId(23), delegation: 'manual',
-          evidence: [{ kind: 'work', label: t(demoDecision.evidenceLabel.en, demoDecision.evidenceLabel.fr), ref: demoDecision.opportunity }] }),
+          evidence: [{ kind: 'work', label: t(demoDecision.evidenceLabel.en, demoDecision.evidenceLabel.fr), ref: demoDecision.opportunity }], ...recorded([
+            event('create', 'ready', camille, 1, 2840), event('start', 'in_progress', retrieval, 2, 2830), event('submit', 'done', retrieval, 3, 2700)]) }),
+      task(30, 10, 'delivery', t('Shortlist pilot cases', 'Présélectionner les cas du pilote'),
+        t('Propose twelve representative requests from last month.', 'Proposer douze demandes représentatives du mois dernier.'), 2, 'in_progress',
+        { execution: 'prepare', assignee: { kind: 'agent', id: 'retrieval-agent' }, parent_task_id: demoId(32), delegation: 'manual',
+          tokens: { input: 410, output: 95, total: 505, source: 'agent_reported' }, ...recorded([
+            event('create', 'ready', camille, 1, 1530), event('start', 'in_progress', retrieval, 2, 1500),
+            event('report_usage', 'in_progress', retrieval, 3, 1260)]) }),
+      task(31, 10, 'delivery', t('Check consent flags', 'Vérifier les consentements'),
+        t('Confirm that each shortlisted request may be reused for testing.', 'Confirmer que chaque demande présélectionnée peut servir aux tests.'), 2, 'blocked',
+        { execution: 'prepare', assignee: { kind: 'agent', id: 'quality-agent' }, parent_task_id: demoId(32), delegation: 'automatic',
+          // The engine closes an interrupted run once its 120 s lease has expired.
+          runner_error: 'interrupted', runner_started_at: ago(1490), runner_finished_at: ago(1487.5), ...recorded([
+            event('create', 'ready', camille, 1, 1520), event('runner_start', 'in_progress', engine, 2, 1490),
+            event('runner_block', 'blocked', engine, 3, 1487.5)]) }),
     ];
     return { goals, projects, tasks, units, people, agents, truncated: false, view: '0'.repeat(64),
       capabilities: { global_admin: true, roles_by_unit: Object.fromEntries(units.map(unit => [unit.id, ROLES])), autonomy_by_unit, employee_id: null, agent_id: null } };
@@ -157,20 +195,36 @@
   const finished = task => ['done', 'cancelled'].includes(task.status);
   const runnerActive = task => task.status === 'in_progress' && task.runner_started_at && !task.runner_finished_at;
   const childrenOf = (data, task) => data.tasks.filter(child => child.parent_task_id === task.id);
+  // A delegated task that cannot progress without a person: blocked, or waiting for a start authorization.
+  const needsPerson = task => task.assignee?.kind === 'agent' && (task.status === 'blocked'
+    || (task.status === 'ready' && task.autonomy === 'human_review' && !task.start_authorized));
   const handoffEnabled = (data, fictional) => fictional || data.capabilities.workbench_handoff === true;
   const handoffBlocked = (data, task, fictional) => !handoffEnabled(data, fictional)
     && (task.execution === 'sensitive' || task.workbench_required === true);
   function delegationOptions(data, task, fictional) {
     const manager = role(data, task.unit, 'manager'), mode = task.execution === 'read_only' ? 'read_only' : 'prepare';
     const policy = data.capabilities.autonomy_by_unit?.[task.unit]?.[mode] || 'human_review';
-    const parent = task.assignee?.kind === 'agent' && rowById(data.agents, task.assignee.id);
-    if (task.parent_task_id || task.status !== 'in_progress' || !parent?.ready || task.autonomy === 'blocked' ||
-        policy === 'blocked' || handoffBlocked(data, task, fictional) || childrenOf(data, task).length >= 4) return { modes: [], peers: [] };
-    const peers = data.agents.filter(agent => agent.ready && agent.unit === task.unit && agent.id !== parent.id);
+    // An agent or a person can own the mission. A person who owns it delegates like a manager.
+    const owner = task.assignee?.kind;
+    const parentAgent = owner === 'agent' ? rowById(data.agents, task.assignee.id) : null;
+    if (task.parent_task_id || task.status !== 'in_progress' || !owner || (owner === 'agent' && !parentAgent?.ready) ||
+        task.autonomy === 'blocked' || policy === 'blocked' || handoffBlocked(data, task, fictional) || childrenOf(data, task).length >= 4) return { modes: [], peers: [] };
+    const peers = data.agents.filter(agent => agent.ready && agent.unit === task.unit && agent.id !== parentAgent?.id);
+    const missionOwner = owner === 'employee' && myTask(task, data, fictional);
     // A service principal can delegate automatically without reading the peer roster.
-    const modes = manager ? (peers.length ? ['manual', 'automatic'] : [])
+    const modes = manager || missionOwner ? (peers.length ? ['manual', 'automatic'] : [])
       : policy === 'autonomous' && myTask(task, data, fictional) ? ['automatic'] : [];
     return { modes, peers };
+  }
+  // The person who would hold a subtask after a takeover, or null if this viewer cannot take it.
+  function takeoverAssignee(data, task, fictional) {
+    const parent = rowById(data.tasks, task.parent_task_id);
+    if (!parent || task.assignee?.kind !== 'agent' || !['ready', 'in_progress', 'blocked'].includes(task.status) || finished(parent)) return null;
+    const owner = parent.assignee?.kind === 'employee' ? parent.assignee.id : null;
+    if (fictional) return owner || data.people.find(person => person.unit === task.unit)?.id || null;
+    const me = data.capabilities.employee_id;
+    const seated = me && data.people.some(person => person.id === me && person.unit === task.unit);
+    return me && (owner === me || (seated && role(data, task.unit, 'manager'))) ? me : null;
   }
   function commands(data, task, fictional) {
     const actions = [];
@@ -196,12 +250,18 @@
       if (!paused || task.execution !== 'sensitive') actions.push('approve');
       actions.push('request_changes');
     }
+    if (takeoverAssignee(data, task, fictional)) actions.push('take_over');
     if (task.parent_task_id && !finished(task) && role(data, task.unit, 'manager')) actions.push('cancel');
     return actions;
   }
 
-  function applyDemo(data, mutation) {
+  // The fictional engine mirrors the API: each change of a task raises its revision and records one event.
+  function applyDemo(data, mutation, actor = 'demo') {
     const rows = data[mutation.collection], previous = rowById(rows, mutation.key);
+    const at = new Date().toISOString();
+    const record = (task, action) => {
+      task.history = [{ action, status: task.status, actor, revision: task.revision, at }, ...task.history].slice(0, 20);
+    };
     if (mutation.action === 'delegate') {
       if (!previous || previous.revision !== mutation.body.revision) return false;
       const { modes, peers } = delegationOptions(data, previous, true);
@@ -214,17 +274,24 @@
       rows.push({ id, title, description, project_id: previous.project_id, unit: previous.unit, execution, technical: previous.technical,
         due_on: previous.due_on, priority: previous.priority, dependency_ids: [], dependencies_ready: true, parent_task_id: previous.id,
         delegation: mode, tokens: null, autonomy: data.capabilities.autonomy_by_unit[previous.unit][execution], start_authorized: false,
-        assignee: { kind: 'agent', id: peer.id }, status: 'ready', revision: 1, history: [], evidence: [] });
+        assignee: { kind: 'agent', id: peer.id }, status: 'ready', revision: 1, history: [{ action: 'create', status: 'ready', actor, revision: 1, at }], evidence: [] });
       previous.revision++;
+      record(previous, 'delegate_task');
     } else if (mutation.action) {
       if (!previous || !commands(data, previous, true).includes(mutation.action) || previous.revision !== mutation.body.revision) return false;
-      const { action, assignee, evidence: submitted } = mutation.body;
+      const { assignee, evidence: submitted } = mutation.body, action = mutation.action;
+      if (action === 'take_over') {
+        const person = takeoverAssignee(data, previous, true);
+        previous.taken_over_from = { kind: 'agent', id: previous.assignee.id, revision: previous.revision };
+        previous.assignee = { kind: 'employee', id: person };
+        Object.assign(previous, { runner_error: null, runner_started_at: null, runner_finished_at: null });
+      }
       if (action === 'assign') {
         if (!assignees(data, previous).some(row => row.id === assignee?.id && row.kind === assignee.kind)) return false;
         if (previous.assignee?.id !== assignee.id || previous.assignee?.kind !== assignee.kind) previous.tokens = null;
         previous.assignee = assignee; previous.evidence = [];
       }
-      const statuses = { assign: 'ready', authorize_start: 'ready', start: 'in_progress', block: 'blocked', unblock: 'ready', cancel: 'cancelled',
+      const statuses = { assign: 'ready', authorize_start: 'ready', start: 'in_progress', block: 'blocked', unblock: 'ready', cancel: 'cancelled', take_over: 'in_progress',
         report_usage: 'in_progress',
         approve: previous.execution === 'sensitive' ? 'workbench' : 'done', request_changes: 'ready',
         submit: previous.technical ? 'review' : previous.execution === 'sensitive' ? 'workbench' : 'done' };
@@ -235,7 +302,7 @@
       if (tokens) previous.tokens = { ...tokens, total: tokens.input + tokens.output, source: 'agent_reported' };
       previous.start_authorized = action === 'authorize_start';
       previous.status = statuses[action]; previous.revision++;
-      previous.history = [{ action, status: previous.status, actor: 'demo', revision: previous.revision, at: new Date().toISOString() }, ...previous.history].slice(0, 20);
+      record(previous, action);
     } else if (mutation.collection === 'tasks') {
       const project = rowById(data.projects, previous?.project_id || mutation.body.project_id);
       if (!project?.unit_ids.includes(previous?.unit || mutation.body.unit)) return false;
@@ -252,9 +319,11 @@
       if (previous) {
         if (previous.revision !== mutation.body.revision || !['planned', 'ready'].includes(previous.status)) return false;
         Object.assign(previous, mutation.body, { start_authorized: false, revision: previous.revision + 1 });
+        record(previous, 'update');
       } else {
         const { execution, unit } = mutation.body;
-        rows.push({ ...mutation.body, revision: 1, status: 'planned', assignee: null, evidence: [], history: [], start_authorized: false,
+        rows.push({ ...mutation.body, revision: 1, status: 'planned', assignee: null, evidence: [],
+          history: [{ action: 'create', status: 'planned', actor, revision: 1, at }], start_authorized: false,
           parent_task_id: null, delegation: null, tokens: null,
           autonomy: execution === 'human' ? null : data.capabilities.autonomy_by_unit[unit]?.[execution] || 'human_review' });
       }
@@ -271,6 +340,53 @@
     return true;
   }
 
+  // A mission's replay: the recorded changes of a task and of its subtasks, oldest first.
+  // Each change of a task raises its revision by one and writes one event (the API keys events by task and revision),
+  // so a contiguous chain that ends at the current revision shows that no change is missing from the replay.
+  function replay(data, mission) {
+    const tasks = [mission, ...childrenOf(data, mission)];
+    const issues = [];
+    const queues = tasks.map((task, order) => {
+      const events = [...task.history].sort((a, b) => a.revision - b.revision);
+      const first = events[0]?.revision, last = events.at(-1);
+      const missing = events.findIndex((event, index) => event.revision !== first + index);
+      if (!events.length) issues.push({ kind: 'none', severity: 'gap', task });
+      else if (missing >= 0) issues.push({ kind: 'missing', severity: 'gap', task, revision: first + missing });
+      else if (last.revision !== task.revision) issues.push({ kind: 'stale', severity: 'gap', task, revision: last.revision });
+      else if (last.status !== task.status) issues.push({ kind: 'status', severity: 'gap', task });
+      if (events.some(event => !Number.isFinite(Date.parse(event.at)))) issues.push({ kind: 'time', severity: 'gap', task });
+      if (first > 1) issues.push({ kind: 'older', severity: 'partial', task, revision: first - 1 });
+      return { task, order, first, events };
+    });
+    // The mission records each delegation, so the subtasks it created can be counted against the ones in view.
+    const delegated = mission.history.filter(event => event.action === 'delegate_task').length;
+    const fullMission = queues[0].first === 1 && !issues.some(issue => issue.task === mission && issue.severity === 'gap');
+    if (delegated > tasks.length - 1) issues.push({ kind: 'outside', severity: 'partial', task: mission, count: delegated - tasks.length + 1 });
+    else if (fullMission && delegated < tasks.length - 1) issues.push({ kind: 'unrecorded', severity: 'gap', task: mission, count: tasks.length - 1 - delegated });
+    // Merge the per-task chains by time without reordering any chain. A subtask is created just before
+    // its mission records the delegation, and a tie keeps creations first, then the mission, then subtasks.
+    const before = (a, b) => {
+      const gap = Date.parse(a.events[0].at) - Date.parse(b.events[0].at);
+      if (gap) return gap < 0;
+      if (a.events[0].at !== b.events[0].at) return a.events[0].at < b.events[0].at;
+      const created = Number(b.events[0].action === 'create') - Number(a.events[0].action === 'create');
+      return created ? created < 0 : a.order < b.order;
+    };
+    const pending = queues.map(queue => ({ ...queue, events: [...queue.events] }));
+    const steps = [];
+    for (let open = pending.filter(queue => queue.events.length); open.length; open = open.filter(queue => queue.events.length)) {
+      const next = open.reduce((best, queue) => before(queue, best) ? queue : best);
+      steps.push({ ...next.events.shift(), task: next.task });
+    }
+    const verdict = issues.some(issue => issue.severity === 'gap') ? 'gap' : issues.length ? 'partial' : 'complete';
+    // The state of every task once a step has happened: its latest recorded change up to that step.
+    const stateAt = index => queues.map(({ task, first }) => {
+      const latest = steps.slice(0, index + 1).findLast(step => step.task === task);
+      return { task, status: latest?.status || null, revision: latest?.revision || null, earlier: !latest && first > 1 };
+    });
+    return { tasks, steps, issues, verdict, stateAt };
+  }
+
   const STATUS = { planned: ['Unassigned', 'À attribuer'], ready: ['Ready', 'Prête'], in_progress: ['In progress', 'En cours'], blocked: ['Blocked', 'Bloquée'],
     review: ['Technical review', 'Revue technique'], workbench: ['Workbench handoff', 'Relais Workbench'], done: ['Done', 'Terminée'], cancelled: ['Cancelled', 'Annulée'] };
   const PRIORITY = { low: ['Low', 'Basse'], normal: ['Normal', 'Normale'], high: ['High', 'Haute'], critical: ['Critical', 'Critique'] };
@@ -283,11 +399,21 @@
   const ACTION = { assign: ['Assign', 'Attribuer'], authorize_start: ['Authorize start', 'Autoriser le démarrage'], start: ['Start', 'Démarrer'],
     block: ['Block', 'Bloquer'], unblock: ['Unblock', 'Débloquer'], submit: ['Submit', 'Soumettre'], approve: ['Approve', 'Valider'],
     request_changes: ['Request changes', 'Demander des modifications'], cancel: ['Cancel subtask', 'Annuler la sous-tâche'],
-    delegate: ['Delegate to a subagent', 'Déléguer à un sous-agent'], report_usage: ['Report cumulative tokens', 'Déclarer les tokens cumulés'],
+    delegate: ['Delegate to a subagent', 'Déléguer à un sous-agent'], take_over: ['Take over', 'Reprendre'], report_usage: ['Report cumulative tokens', 'Déclarer les tokens cumulés'],
     recover_workbench: ['Returned to queue by an administrator', 'Remise en file par un administrateur'],
     workbench_approve: WORKBENCH_DECISION.approve, workbench_reject: WORKBENCH_DECISION.reject,
     runner_start: ['Local execution started', 'Exécution locale démarrée'], runner_block: ['Local execution blocked', 'Exécution locale bloquée'],
     workbench_request_changes: WORKBENCH_DECISION.request_changes };
+  // Recorded changes read as past events, not as the buttons that caused them.
+  const EVENT = { create: ['Created', 'Créée'], update: ['Replanned', 'Replanifiée'], assign: ['Assigned', 'Attribuée'],
+    authorize_start: ['Start authorized', 'Démarrage autorisé'], start: ['Started', 'Démarrée'], block: ['Blocked', 'Bloquée'],
+    unblock: ['Unblocked', 'Débloquée'], submit: ['Submitted', 'Soumise'], approve: ['Approved', 'Validée'],
+    request_changes: ['Changes requested', 'Modifications demandées'], cancel: ['Cancelled', 'Annulée'],
+    delegate_task: ['Subtask delegated', 'Sous-tâche déléguée'], take_over: ['Taken over by a person', 'Reprise par une personne'],
+    report_usage: ['Tokens reported', 'Tokens déclarés'], recover_workbench: ACTION.recover_workbench,
+    workbench_approve: ['Approved in Workbench', 'Approuvée dans Workbench'], workbench_reject: ['Rejected in Workbench', 'Rejetée dans Workbench'],
+    workbench_request_changes: ['Changes requested in Workbench', 'Modifications demandées dans Workbench'],
+    runner_start: ACTION.runner_start, runner_block: ACTION.runner_block };
   const AUTONOMY = { autonomous: ['Autonomous', 'Autonome'], human_review: ['Human authorization', 'Autorisation humaine'], blocked: ['Forbidden by BU', 'Interdit par la BU'] };
   const LANES = [
     ['queue', ['Queue', 'À lancer'], ['planned', 'ready']],
@@ -456,6 +582,7 @@
     const unit = key => rowById(data.units, key)?.label || key;
     const owner = task => !task.assignee ? t('Unassigned', 'Sans responsable') : rowById(task.assignee.kind === 'agent' ? data.agents : data.people, task.assignee.id)?.label || t('Authorized assignee', 'Responsable autorisé');
     const ownerText = task => task.assignee ? `${owner(task)} · ${task.assignee.kind === 'agent' ? t('Agent', 'Agent IA') : t('Employee', 'Employé')}` : owner(task);
+    const agentLabel = key => rowById(data.agents, key)?.label || t('an agent', 'un agent');
     const section = (number, label, body, extra = '') => `<section class="portfolio-section"><div class="portfolio-caption"><h4><span class="portfolio-index">${number}</span>${label}</h4>${extra}</div>${body}</section>`;
     const card = (kind, row, active, html) => `<button class="portfolio-card" type="button" data-portfolio-choice="${kind}:${row.id}" aria-pressed="${active}">${html}</button>`;
     const summaryCard = (row, status) => `<article class="portfolio-card"><b>${esc(row.title)}</b><small>${status}</small></article>`;
@@ -498,6 +625,7 @@
         ${task.autonomy ? `<small>${t('Agent policy', 'Politique agent')} · ${l(AUTONOMY, task.autonomy)}</small>` : ''}
         ${task.parent_task_id ? `<small>${l(DELEGATION, task.delegation)} · ${task.evidence.length} ${t('evidence item(s)', 'preuve(s)')}</small>` : ''}
         ${task.runner_managed ? `<small>${t('Local engine', 'Moteur local')}</small>` : ''}
+        ${task.taken_over_from ? `<small class="portfolio-takeover">${t('Taken over from', 'Repris à')} ${esc(agentLabel(task.taken_over_from.id))}</small>` : ''}
         ${task.tokens ? `<small>${num.format(task.tokens.total)} ${h.tokensLabel(task)}</small>` : ''}</button>`;
     const board = filtered.length ? `<div class="portfolio-board">${LANES.map(([key, label, states]) => {
       const rows = filtered.filter(task => states.includes(task.status) && (!task.parent_task_id || !shown.has(task.parent_task_id)));
@@ -506,11 +634,13 @@
         const children = filtered.filter(child => child.parent_task_id === task.id);
         if (!children.length) return taskCard(task);
         const running = children.filter(child => child.status === 'in_progress').length;
+        const waiting = children.filter(needsPerson).length;
         const reported = children.filter(child => child.tokens !== null);
         const total = reported.reduce((sum, child) => sum + child.tokens.total, 0);
         return `<div class="portfolio-task-group">${taskCard(task)}
           <details class="portfolio-children" data-portfolio-parent="${task.id}"${view.expanded.has(task.id) ? ' open' : ''}>
-          <summary>${children.length} ${t('subagent tasks', 'tâches déléguées')} · ${running} ${t('running', 'en cours')}<small>
+          <summary>${children.length} ${t('subagent tasks', 'tâches déléguées')} · ${running} ${t('running', 'en cours')}${waiting
+            ? ` · <span class="portfolio-attention">${waiting} ${t('waiting for a person', 'en attente d’une personne')}</span>` : ''}<small>
           ${reported.length ? `${num.format(total)} tokens${reported.length < children.length ? t(' reported, partial', ' déclarés, partiel') : t(' reported', ' déclarés')}` : t('Tokens unknown', 'Tokens non renseignés')}</small></summary>
           <div>${children.map(taskCard).join('')}</div></details></div>`;
       }).join('')}</section>`;
@@ -567,6 +697,8 @@
         ? t('The local engine will claim this task.', 'Le moteur local prendra cette tâche en charge.')
         : t('The configured local engine is unavailable for this agent.', 'Le moteur local configuré est indisponible pour cet agent.'))
       : runnerActive(task) ? t('The local engine is executing this task.', 'Le moteur local exécute cette tâche.')
+      : task.status === 'in_progress' && children.some(needsPerson) ? t('A delegated task is waiting for a person. Open it to unblock, authorize or take it over.',
+        'Une tâche déléguée attend une personne. Ouvrez-la pour la débloquer, l’autoriser ou la reprendre.')
       : task.status === 'in_progress' && children.some(child => !finished(child)) ? t('Complete or cancel the delegated tasks before submitting.',
         'Terminer ou annuler les tâches déléguées avant de soumettre.')
       : ({
@@ -585,7 +717,9 @@
       <p class="portfolio-note">${esc(project?.title || '')} · ${esc(unit(task.unit))} · ${due(task.due_on)} · ${esc(ownerText(task))}</p>
       ${task.description ? `<p>${esc(task.description)}</p>` : ''}
       ${task.parent_task_id ? `<p class="portfolio-note">${t('Delegation', 'Délégation')} · ${l(DELEGATION, task.delegation)}${parent ? ` · ${esc(parent.title)}` : ''}</p>` : ''}
-      ${task.assignee?.kind === 'agent' ? `<p class="portfolio-note">${task.tokens
+      ${task.taken_over_from ? `<p class="portfolio-note portfolio-takeover">${t('Taken over from', 'Repris à')} ${esc(rowById(data.agents, task.taken_over_from.id)?.label || t('an agent', 'un agent'))}
+        · r${task.taken_over_from.revision}. ${t('The agent’s evidence and token usage stay with this subtask.', 'Les preuves et les tokens de l’agent restent attachés à cette sous-tâche.')}</p>` : ''}
+      ${task.assignee?.kind === 'agent' || task.taken_over_from ? `<p class="portfolio-note">${task.tokens
         ? `${num.format(task.tokens.total)} ${tokensLabel(task)} · ${t('Input', 'Entrée')} ${num.format(task.tokens.input)} · ${t('Output', 'Sortie')} ${num.format(task.tokens.output)}`
         : t('Tokens not reported.', 'Tokens non renseignés.')}</p>` : ''}
       ${task.runner_started_at ? `<p class="portfolio-note">${t('Run started', 'Exécution démarrée')} ${esc(new Date(task.runner_started_at).toLocaleString(localeOf(language)))}
@@ -604,8 +738,9 @@
       ${list(t('Evidence', 'Preuves'), task.evidence.map(row => row.ref ? `${row.label} · ${row.ref}` : row.label))}
       ${guided ? `<p class="portfolio-note">${demoDecision.id} · ${t('Revision', 'Révision')} ${demoDecision.revision} ·
         ${t('The outcome stays in this Companion session.', 'La décision reste dans cette session du Compagnon.')}</p>` : ''}
-      ${task.history.length ? `<details><summary>${t('Task history', 'Historique de la tâche')}</summary>
-        ${list(t('Recent changes', 'Dernières modifications'), task.history.map(row => `${l(ACTION, row.action)} · ${l(STATUS, row.status)} · ${row.actor || '—'} · r${row.revision}`))}</details>` : ''}
+      ${children.length && task.history.length ? missionReplay(view, task, h, esc, language)
+        : task.history.length ? `<details><summary>${t('Task history', 'Historique de la tâche')}</summary>
+        ${list(t('Recent changes', 'Dernières modifications'), task.history.map(row => `${eventName(h, row.action)} · ${l(STATUS, row.status)} · ${row.actor || '—'} · r${row.revision}`))}</details>` : ''}
       <div class="portfolio-actions">${view.pending ? '' : commands(data, task, source === 'demo').map(action => button('data-portfolio-action', `command:${action}:${task.id}`,
         action === 'submit' && task.execution === 'sensitive' ? t('Prepare the handoff', 'Préparer le relais') : l(ACTION, action))).join('')}
         ${!view.pending && delegationOptions(data, task, source === 'demo').modes.length ? button('data-portfolio-action', `command:delegate:${task.id}`, l(ACTION, 'delegate')) : ''}
@@ -616,5 +751,75 @@
           ${t('Open Companion', 'Ouvrir Companion')}</a>` : ''}</div></article>`;
   }
 
-  window.FactoryPortfolio = Object.freeze({ parse, demo, commands, delegationOptions, leadUnits, role, applyDemo, render, mutation });
+  const eventName = (h, action) => Object.hasOwn(EVENT, action) ? h.t(...EVENT[action]) : action;
+
+  // The replay sits in the mission's detail: a log of every recorded change, a step-by-step player that shows
+  // where each task stood at that step, and the result of the record check.
+  function missionReplay(view, mission, h, esc, language) {
+    const { t, l } = h;
+    const { steps, tasks, issues, verdict, stateAt } = replay(view.data, mission);
+    const saved = view.replay?.task === mission.id ? view.replay : null;
+    const index = Math.max(0, Math.min(saved?.step ?? 0, steps.length - 1)), step = steps[index];
+    const when = new Intl.DateTimeFormat(localeOf(language), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const time = at => Number.isFinite(Date.parse(at)) ? `<time datetime="${esc(at)}">${esc(when.format(new Date(at)))}</time>`
+      : `<span>${t('Unknown time', 'Heure inconnue')}</span>`;
+    const actor = row => esc(row.actor || t('Unknown actor', 'Acteur inconnu'));
+    const colon = fr(language) ? '\u00a0:' : ':';
+    const count = (n, one, many) => n === 1 ? one : many;
+    const issue = ({ kind, task, revision, count: n }) => {
+      const title = `${task.title}${colon} `;
+      return {
+        none: title + t('no recorded change.', 'aucune modification enregistrée.'),
+        missing: title + t(`revision ${revision} has no recorded change.`, `aucune modification enregistrée pour la révision ${revision}.`),
+        stale: title + t(`the record stops at revision ${revision}, but the task is at revision ${task.revision}.`,
+          `l’historique s’arrête à la révision ${revision}, alors que la tâche est à la révision ${task.revision}.`),
+        status: title + t('the last recorded status differs from the current status.', 'le dernier statut enregistré diffère du statut actuel.'),
+        time: title + t('a change has an unreadable time.', 'une modification a une heure illisible.'),
+        older: title + (revision === 1 ? t('revision 1 is not shown.', 'la révision 1 n’est pas affichée.')
+          : t(`revisions 1 to ${revision} are not shown.`, `les révisions 1 à ${revision} ne sont pas affichées.`))
+          + t(' Only the latest 20 changes of each task are loaded.', ' Seules les 20 dernières modifications de chaque tâche sont chargées.'),
+        outside: count(n, t('One delegated subtask is outside your view.', 'Une sous-tâche déléguée est hors de votre vue.'),
+          t(`${n} delegated subtasks are outside your view.`, `${n} sous-tâches déléguées sont hors de votre vue.`)),
+        unrecorded: count(n, t('One subtask has no recorded delegation.', 'Une sous-tâche n’a pas de délégation enregistrée.'),
+          t(`${n} subtasks have no recorded delegation.`, `${n} sous-tâches n’ont pas de délégation enregistrée.`)),
+      }[kind];
+    };
+    const verdictLabel = { complete: t('Record complete', 'Historique complet'), partial: t('Partial record', 'Historique partiel'),
+      gap: t('Record inconsistent', 'Historique incohérent') }[verdict];
+    const changes = count(steps.length, t('1 recorded change', '1 modification enregistrée'),
+      t(`${steps.length} recorded changes`, `${steps.length} modifications enregistrées`));
+    const summary = `${eventName(h, step.action)} · ${step.task.title}`;
+    const id = `portfolio-replay-${esc(mission.id)}`;
+    const control = (action, label, arrow, off) => `<button type="button" class="mini" data-portfolio-action="replay:${action}" aria-describedby="${id}-now"${
+      off ? ' aria-disabled="true"' : ''}>${action === 'prev' ? `<span aria-hidden="true">${arrow}</span> ${label}` : `${label} <span aria-hidden="true">${arrow}</span>`}</button>`;
+    const state = stateAt(index).map(row => `<li${row.task === step.task ? ' data-changed="true"' : ''}><span>${esc(row.task.title)}</span>
+      <span class="portfolio-status" data-status="${row.status || 'none'}">${row.status ? `${l(STATUS, row.status)} · r${row.revision}`
+        : row.earlier ? t('Earlier changes not shown', 'Modifications antérieures non affichées') : t('Not created yet', 'Pas encore créée')}</span></li>`).join('');
+    const log = steps.map((row, position) => `<li data-step="${position < index ? 'past' : position === index ? 'current' : 'future'}">
+      <button type="button" class="portfolio-replay-step" data-portfolio-action="replay:goto:${position}"${position === index ? ' aria-current="step"' : ''}>
+        ${time(row.at)}<span><b>${esc(eventName(h, row.action))}</b> · ${esc(row.task.title)}</span>
+        <small>${actor(row)} · ${l(STATUS, row.status)} · r${row.revision}</small></button></li>`).join('');
+    return `<details class="portfolio-replay" data-portfolio-replay="${esc(mission.id)}"${saved?.open ? ' open' : ''}>
+      <summary data-portfolio-replay-summary="${esc(mission.id)}">${t('Replay the mission', 'Rejouer la mission')} <small>${changes} · <span data-verdict="${verdict}">${verdictLabel}</span></small></summary>
+      <div class="portfolio-replay-body">
+        <div class="portfolio-replay-check" data-verdict="${verdict}"><p><b>${verdictLabel}.</b> ${verdict === 'complete'
+          ? t(`Every revision of these ${tasks.length} tasks, from creation on, has one recorded change.`,
+            `Chaque révision de ces ${tasks.length} tâches, depuis leur création, a une modification enregistrée.`)
+          : t('The replay may not show every change.', 'Le rejeu peut ne pas montrer toutes les modifications.')}</p>
+          ${issues.length ? `<ul>${issues.map(row => `<li>${esc(issue(row))}</li>`).join('')}</ul>` : ''}
+          <p class="portfolio-note">${t('Built from the recorded changes of each task. Each change raises the task’s revision by one and is recorded once, so a missing change breaks the chain and shows here.',
+            'Construit à partir des modifications enregistrées de chaque tâche. Chaque modification augmente d’une unité la révision de la tâche et n’est enregistrée qu’une fois : une modification manquante rompt la chaîne et apparaît ici.')}</p></div>
+        <div class="portfolio-replay-player">
+          <div class="portfolio-replay-controls">${control('prev', t('Previous step', 'Étape précédente'), '←', index === 0)}
+            <p id="${id}-now"><b>${t(`Step ${index + 1} of ${steps.length}`, `Étape ${index + 1} sur ${steps.length}`)}</b>
+              <span>${time(step.at)} · ${actor(step)} · ${esc(summary)}</span></p>
+            ${control('next', t('Next step', 'Étape suivante'), '→', index === steps.length - 1)}</div>
+          <div class="portfolio-replay-state"><b>${t('Status after this step', 'Statut après cette étape')}</b><ul>${state}</ul></div>
+        </div>
+        <ol class="portfolio-replay-log" aria-label="${t('Recorded changes, oldest first', 'Modifications enregistrées, de la plus ancienne à la plus récente')}">${log}</ol>
+      </div></details>`;
+  }
+
+  window.FactoryPortfolio = Object.freeze({ parse, demo, commands, delegationOptions, leadUnits, role, applyDemo, replay, render, mutation,
+    demoMission: demoId(32) });
 })();

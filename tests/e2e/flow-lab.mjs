@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const files = new Map([
-  ['/assets/demo-identity.css', 'text/css'],
+  ['/assets/demo-identity.css', 'text/css'], ['/assets/demo-modes.js', 'application/javascript'],
   ['/flow-lab.html', 'text/html'], ['/flow-lab.css', 'text/css'],
   ['/flow-lab.js', 'application/javascript'], ['/flow-sim.js', 'application/javascript'],
 ]);
@@ -108,6 +108,11 @@ try {
   assert.match(await page.title(), /^AI Flow Lab/);
   assert.equal(await page.getByRole('heading', { name: 'AI Flow Lab' }).count(), 1);
   assert.equal(await page.locator('#dashboard-link').getAttribute('href'), '../index.html?lang=en');
+  const modes = page.getByRole('navigation', { name: 'Demo modes' });
+  await modes.getByRole('button', { name: 'Replay (current mode)' }).click();
+  assert.equal(await modes.getByRole('link', { name: /^AI Flow Lab/ }).getAttribute('aria-current'), 'page');
+  assert.equal(await modes.getByRole('link', { name: /^ERP retry/ }).getAttribute('href'), origin + '/docs/agent-approval.html');
+  await page.keyboard.press('Escape');
   assert.equal(await page.locator('#history-list li').count(), 3);
   await page.getByRole('button', { name: 'Remote model outage' }).click();
   await page.getByRole('button', { name: 'Simulate the batch' }).click();

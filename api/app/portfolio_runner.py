@@ -38,10 +38,10 @@ _QUEUE_FILTER = f"""
     JOIN json_each(?) AS rule ON task.assignee_id = json_extract(rule.value, '$[0]')
       AND task.unit = json_extract(rule.value, '$[1]')
       AND json_extract(task.payload, '$.execution') = json_extract(rule.value, '$[2]')
-    JOIN json_each(?) AS eligible_parent ON eligible_parent.key = parent.assignee_id
-      AND eligible_parent.value = parent.unit
+    JOIN json_each(?) AS eligible_parent ON eligible_parent.key = parent.assignee_kind || ':' || parent.assignee_id
+      AND parent.unit IN (SELECT value FROM json_each(eligible_parent.value))
     WHERE task.assignee_kind = 'agent' AND task.status = 'ready'
-      AND parent.assignee_kind = 'agent' AND parent.status = 'in_progress'
+      AND parent.assignee_kind IN ('agent', 'employee') AND parent.status = 'in_progress'
       AND ({_LATEST_START}) IS NOT NULL
       AND json_extract(parent.payload, '$.execution') IN (SELECT value FROM json_each(rule.value, '$[4]'))
       AND NOT EXISTS (SELECT 1 FROM portfolio_runner_claims WHERE task_id = task.id)
@@ -202,15 +202,34 @@ class PortfolioEngine:
                       ) -> tuple[str, str, str] | None:
         # Scope by bound agent and expected BU before parsing task content. A
         # pending grant is usable only in this process and policy generation.
+        # A person's own work ("human") can be the mission of agent subtasks.
         parent_modes = ("read_only", "prepare")
         if self.service.settings.workbench_mode == "portfolio":
             parent_modes += ("sensitive",)
         rules = [(binding.agent_id, binding.unit, mode, self._autonomy(binding.unit, mode),
                   [parent_mode for parent_mode in parent_modes
-                   if self._autonomy(binding.unit, parent_mode) != "blocked"])
+                  if self._autonomy(binding.unit, parent_mode) != "blocked"] + ["human"])
                  for binding in bindings.values() for mode in ("read_only", "prepare")
                  if self._autonomy(binding.unit, mode) != "blocked"]
-        return (_encode(rules), _encode(active_agents), self.generation) if rules else None
+        return (_encode(rules), _encode(self._parent_owners(active_agents)), self.generation) if rules else None
+
+    def _parent_owners(self, active_agents: dict[str, str]) -> dict[str, list[str]]:
+        """Who may own a mission whose subtasks this engine runs, by unit.
+
+        A bound, active agent owns missions in its unit. A person owns a
+        hybrid mission in each unit where the BU policy lists them.
+        """
+        owners = {f"agent:{agent_id}": [unit] for agent_id, unit in active_agents.items() if unit}
+        policy = self.service.bu_policy
+        for unit, members in (policy.people.items() if policy is not None else ()):
+            for person in members:
+                owners.setdefault(f"employee:{person}", []).append(unit)
+        return owners
+
+    def _owner_active(self, parent: dict[str, Any], owner_id: str, active_agents: dict[str, str]) -> bool:
+        owner = parent["assignee"] or {}
+        key = f"{owner.get('kind')}:{owner.get('id')}"
+        return owner.get("id") == owner_id and parent["unit"] in self._parent_owners(active_agents).get(key, ())
 
     def oldest_queue_age_seconds(self) -> float | None:
         """Seconds since the oldest claimable task's last update, or zero for an empty queue."""
@@ -295,8 +314,7 @@ class PortfolioEngine:
             started = db.execute(f"SELECT ({_LATEST_START}) FROM tasks AS parent WHERE id = ?",
                                  (parent["id"],)).fetchone()[0]
             if (active_agents.get(agent_id) != current["unit"] or parent["status"] != "in_progress"
-                    or active_agents.get(row["parent_agent_id"]) != current["unit"]
-                    or (parent["assignee"] or {}).get("id") != row["parent_agent_id"]
+                    or not self._owner_active(parent, row["parent_agent_id"], active_agents)
                     or started != row["parent_start_revision"]
                     or (parent["execution"] == "sensitive" and self.service.settings.workbench_mode != "portfolio")):
                 error = "authorization_changed"

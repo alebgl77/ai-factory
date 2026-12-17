@@ -24,11 +24,14 @@ from tests.conftest import NOW, TODAY
 from tests.test_bu_access import CONFIG, ROLE_MAP, policy_file
 from tests.test_portfolio import (
     BINDINGS, GLOBAL, GROUPS, OPS_MANAGER, PORTFOLIO, PORTFOLIO_ROLES, REL, REL_AGENT, REL_ARCHITECT,
-    REL_MANAGER, REL_RESEARCH, assign, command, delegate, project, snapshot, task,
+    REL_MANAGER, REL_RESEARCH, assign, command, delegate, post, project, snapshot, task,
 )
-from tests.test_security import TRUSTED_PEER
+from tests.test_security import TRUSTED_PEER, who
 
 KEY = "sk-fixture-runner-1234567890"
+PEOPLE = {"cc-ops": ["p01", "p02"], "cc-finance": ["p07"], "cc-rh": ["p06"]}
+IDENTITIES = {"alice": "p01", "bob": "p02", "carol": "p07", "dana": "p06"}
+REL_PERSON = who("rita", "relation-lead")  # a project lead, not a manager
 MASTER = "sk-fixture-master-1234567890"
 WORK = "Réponse de test privée."
 
@@ -53,6 +56,7 @@ def setup(tmp_path):
 
     def config_for(mode="autonomous"):
         policy = policy_file(tmp_path, groups=GROUPS, portfolio_roles=PORTFOLIO_ROLES,
+                             people={**PEOPLE, REL: ["p03"]}, identities={**IDENTITIES, "rita": "p03"},
                              portfolio_agents=BINDINGS, portfolio_autonomy={
                                  REL: {"read_only": "autonomous", "prepare": mode},
                              })
@@ -448,3 +452,44 @@ def test_sensitive_parent_pauses_runner_claim_and_late_result_when_workbench_is_
     blocked = row(disabled, child["id"])
     assert blocked["status"] == "blocked" and blocked["runner_error"] == "authorization_changed"
     assert blocked["runner_result"] is None and blocked["evidence"] == []
+
+
+def test_engine_runs_a_persons_mission_and_a_takeover_discards_the_late_result(setup):
+    build, _, _ = setup
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    async def handler(_):
+        entered.set()
+        await release.wait()
+        return completion("This late text must not land on the subtask.")
+
+    api = build(handler)
+    human = task(api, 3, project(api, 1, unit=REL), REL)
+    human = assign(api, human, REL_MANAGER, "employee", "p03")
+    human = command(api, human, REL_PERSON, "start")
+    subtask = delegate(api, human, REL_PERSON, 4, mode="manual", agent_id="ag-support-research")["task"]
+    assert subtask["runner_managed"] and subtask["autonomy"] == "autonomous"
+    engine = api.app.state.portfolio_engine
+
+    async def race():
+        attempt = asyncio.create_task(engine.run_once())
+        await asyncio.wait_for(entered.wait(), timeout=4)
+        try:
+            running = await asyncio.to_thread(row, api, subtask["id"])
+            assert running["status"] == "in_progress" and running["runner_started_at"]
+            taken = await asyncio.to_thread(
+                post, api, f"/tasks/{subtask['id']}/take-over", REL_PERSON, {"revision": running["revision"]}, 200)
+            assert taken["assignee"] == {"kind": "employee", "id": "p03"} and not taken["runner_managed"]
+        finally:
+            release.set()
+        assert await attempt
+
+    asyncio.run(race())
+    current = row(api, subtask["id"])
+    assert current["status"] == "in_progress" and current["assignee"]["kind"] == "employee"
+    assert current["runner_result"] is None and current["tokens"] is None
+    assert [event["action"] for event in current["history"][:2]] == ["take_over", "runner_start"]
+    done = command(api, current, REL_PERSON, "submit",
+                   evidence=[{"kind": "work", "ref": "MANUAL-1", "label": "Done by hand"}])
+    assert done["status"] == "done"

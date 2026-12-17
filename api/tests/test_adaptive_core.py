@@ -392,7 +392,10 @@ def test_attempted_or_legacy_execution_requires_reconciliation(tmp_path, monkeyp
             engine.store.put_case(connection, record)
     with pytest.raises(WorkbenchError, match="reconciliation_required"):
         engine.submit(_next_event(), EDITOR)
-    assert engine.reconcile_pending(first["id"])["status"] == "executed"
+    assert engine.get_case(first["id"], APPROVER)["reconciliation_required"] is True
+    assert engine.pending_execution_ids() == []
+    with pytest.raises(WorkbenchError, match="reconciliation_required"):
+        engine.reconcile_pending(first["id"])
     assert provider.count() == 1
 
 

@@ -557,6 +557,7 @@ class Workbench:
         if profile is not None and (not actor.authenticated or not actor.ids):
             raise WorkbenchError("authentication_required", 401)
         source_payload_hash = event.record_fingerprint
+        held = False
         with self.store.transaction() as connection:
             previous_event = connection.execute(
                 "SELECT fingerprint, case_id FROM events WHERE source = ? AND id = ?", (event.source, event.id)
@@ -575,12 +576,26 @@ class Workbench:
                 record = previous
             else:
                 if previous and self._execution_claimed(previous):
-                    raise WorkbenchError("reconciliation_required", 409)
-                record = self._opportunity_case(event, actor, previous, profile=profile)
-                self._save_proposal(connection, record, actor, previous=previous)
-            connection.execute("INSERT INTO events(source,id,fingerprint,case_id) VALUES (?,?,?,?)",
-                               (event.source, event.id, event.fingerprint, record["id"]))
+                    # Persist the hold before refusing, exactly as a CRM sync observation does.
+                    self._hold_for_reconciliation(connection, previous, actor)
+                    held = True
+                else:
+                    record = self._opportunity_case(event, actor, previous, profile=profile)
+                    self._save_proposal(connection, record, actor, previous=previous)
+            if not held:
+                connection.execute("INSERT INTO events(source,id,fingerprint,case_id) VALUES (?,?,?,?)",
+                                   (event.source, event.id, event.fingerprint, record["id"]))
+        if held:
+            raise WorkbenchError("reconciliation_required", 409)
         return self._public(record, actor)
+
+    def _hold_for_reconciliation(self, connection: sqlite3.Connection, record: dict[str, Any],
+                                 actor: WorkActor) -> None:
+        if not record.get("crm_reconciliation_required"):
+            record["crm_reconciliation_required"] = True
+            self.store.put_case(connection, record)
+            append_event(connection, "execution.hold", "blocked", case=record, actor=actor.actor,
+                         reason_code="crm_reconciliation")
 
     def _check_crm_ingestion(self, source: str, actor: WorkActor, *,
                              profile: dict[str, str] | None) -> dict[str, str] | None:
@@ -643,12 +658,7 @@ class Workbench:
                 outcomes.append("blocked")
             if previous is not None and self._execution_claimed(previous):
                 if head is None or fingerprint != head["fingerprint"] or previous.get("crm_reconciliation_required"):
-                    already_held = previous.get("crm_reconciliation_required", False)
-                    previous["crm_reconciliation_required"] = True
-                    self.store.put_case(connection, previous)
-                    if not already_held:
-                        append_event(connection, "execution.hold", "blocked", case=previous, actor=actor.actor,
-                                     reason_code="crm_reconciliation")
+                    self._hold_for_reconciliation(connection, previous, actor)
                     outcomes.append("reconciliation_required")
             elif isinstance(event, CRMBlockedOpportunity) or unconfirmed:
                 if unconfirmed:

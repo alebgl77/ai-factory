@@ -44,6 +44,18 @@ Si l’évaluation d’un agent est révoquée, l’agent perd l’accès à ses
 
 Pour lancer une sous-tâche, le manager peut choisir un agent éligible distinct ou utiliser la sélection automatique. Celle-ci privilégie le même cas d’usage, puis l’agent ayant le moins de sous-tâches sur ce parent, puis son identifiant. L’agent affecté au parent peut demander la sélection automatique si le mode de la sous-tâche est autonome. Le parent doit être en cours. Ses sous-tâches restent dans la même BU et le même projet, avec un niveau de délégation et quatre sous-tâches au maximum pendant toute la vie du parent, annulations comprises. Une sous-tâche hérite de la revue technique et peut produire de la lecture ou de la préparation. La soumission du parent attend que chaque sous-tâche soit terminée ou annulée.
 
+### Missions hybrides et reprise
+
+Une personne peut détenir la tâche parente. Quand un employé a une tâche en cours, il peut en déléguer jusqu’à quatre sous-tâches aux agents de la BU, en mode manuel ou automatique, comme un manager. Le niveau d’autonomie de la BU s’applique toujours à chaque sous-tâche : en validation humaine, le manager autorise son démarrage.
+
+Le responsable de la mission, ou un manager membre de la BU, peut **reprendre** une sous-tâche ouverte d’un agent (`ready`, `in_progress` ou `blocked`). La sous-tâche passe en cours à cette personne. Ses preuves, ses tokens mesurés, le résultat du moteur et son historique sont conservés, et `taken_over_from` indique l’agent et la révision reprise. Une exécution en cours du moteur perd sa réservation dans la même transaction : un résultat tardif est écarté et l’agent n’a plus accès à la sous-tâche. Un travail sensible passe toujours par le relais Workbench.
+
+### Rejeu de mission
+
+Le détail d’une tâche qui a des sous-tâches propose **Rejouer la mission**. Il fusionne les modifications enregistrées de la tâche et de ses sous-tâches, de la plus ancienne à la plus récente, et les parcourt une à une avec le statut de chaque tâche après cette étape. Chaque modification augmente d’une unité la révision d’une tâche et écrit un événement d’historique indexé par tâche et révision. Le rejeu vérifie que les événements de chaque tâche forment une chaîne continue de la révision 1 à la révision actuelle, que le dernier statut enregistré correspond à la tâche, et que la mission a enregistré une délégation par sous-tâche visible. Une chaîne rompue rend l’historique incohérent. L’API renvoie les 20 derniers événements de chaque tâche : des révisions plus anciennes, ou des sous-tâches déléguées hors du périmètre de la personne, rendent l’historique partiel.
+
+Ce contrôle montre que le rejeu correspond à l’historique enregistré. Il ne signe pas cet historique : une personne ayant un accès en écriture à la base pourrait réécrire les deux.
+
 ## Moteur intégré
 
 Le moteur prend en charge les sous-tâches de lecture et de préparation affectées aux agents configurés. Il attend leurs dépendances et applique la politique d’autonomie de la BU avant chaque tentative. Pour une tâche à validation humaine, le manager délivre l’autorisation de démarrage dans le portefeuille.
@@ -98,6 +110,7 @@ Un moteur externe peut utiliser un compte de service par agent et s’authentifi
 | `POST /tasks/{id}/commands` | `{revision, action: "submit", evidence?, tokens?}` par la personne ou l’agent affecté |
 | `POST /tasks/{id}/recover-workbench` | `{revision}` par un administrateur global pour remettre en file une ancienne tâche éligible. |
 | `POST /tasks/{id}/subagents` | `{revision, mode, title, description?, agent_id?}`. Les modes sont `manual` avec `agent_id` et `automatic` avec sélection par le serveur. La réponse contient `parent` et `task`. |
+| `POST /tasks/{id}/take-over` | `{revision}` par le responsable de la mission, ou un manager membre de la BU, sur une sous-tâche ouverte d’un agent. Renvoie la sous-tâche, désormais détenue par cette personne. |
 
 Les utilisateurs humains voient tous les titres et états stratégiques. Pour un projet extérieur à leurs BU, la réponse contient uniquement `title` et `state`. Pour un objectif sans projet dans leurs BU, elle contient uniquement `title` et `status` (`met`, `unmet` ou `unmeasured`). Les BU participantes et les administrateurs globaux accèdent aux fiches détaillées. Les agents voient les objectifs et projets liés à leurs affectations autorisées, quelle que soit la page.
 

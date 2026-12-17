@@ -59,6 +59,7 @@ _SCHEMA = (
         action TEXT NOT NULL, status TEXT NOT NULL, actor_ref TEXT NOT NULL,
         actor TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (task_id, revision)
     )""",
+    # parent_agent_id holds the id of the mission owner, an agent or a person.
     """CREATE TABLE IF NOT EXISTS portfolio_runner_claims (
         task_id TEXT PRIMARY KEY REFERENCES tasks(id), attempt TEXT NOT NULL,
         revision INTEGER NOT NULL, lease_until TEXT NOT NULL,
@@ -443,11 +444,14 @@ class PortfolioStore:
             selected_agent = authorize(parent, child_load)
             self._ensure_changeable(db, parent, revision)
             binding = parent["assignee"] or {}
-            if parent["parent_task_id"] or parent["status"] != "in_progress" or binding.get("kind") != "agent":
+            # An agent or a person can own the mission. Only one level of
+            # delegation exists: a subtask cannot be split again.
+            if (parent["parent_task_id"] or parent["status"] != "in_progress"
+                    or binding.get("kind") not in {"agent", "employee"}):
                 raise PortfolioError("invalid_transition")
             if parent["execution"] == "sensitive" and not workbench_available:
                 raise PortfolioError("workbench_handoff_unavailable")
-            if not selected_agent or selected_agent == binding["id"]:
+            if not selected_agent or (binding["kind"] == "agent" and selected_agent == binding["id"]):
                 raise PortfolioError("assignee_incompatible", 422)
             if child_count >= _CHILD_LIMIT:
                 raise PortfolioError("delegation_capacity")
@@ -461,6 +465,38 @@ class PortfolioStore:
             self._write_task(db, parent)
             self._append_history(db, parent, "delegate_task", actor)
             return {"parent": self._project_task(db, parent), "task": child}
+
+    def take_over_task(self, task_id: str, revision: int, actor: PortfolioActor,
+                       authorize: Callable[[dict[str, Any], dict[str, Any]], dict[str, str]]) -> dict[str, Any]:
+        """Move an agent's open subtask to a person without losing its work.
+
+        Evidence, token usage, the engine's draft result and the history stay
+        on the subtask. A pending engine claim is revoked in the same
+        transaction, so a result that arrives later is discarded.
+        """
+        with self._transaction(write=True) as db:
+            assert db is not None
+            current = self._task(db, task_id, None)
+            parent_id = current["parent_task_id"]
+            if parent_id is None:
+                authorize(current, current)
+                raise PortfolioError("invalid_transition")
+            parent = self._task(db, parent_id, None)
+            assignee = authorize(current, parent)
+            self._ensure_changeable(db, current, revision)
+            previous = current["assignee"] or {}
+            if (previous.get("kind") != "agent" or current["status"] not in {"ready", "in_progress", "blocked"}
+                    or parent["status"] in _TERMINAL_TASKS):
+                raise PortfolioError("invalid_transition")
+            db.execute("DELETE FROM portfolio_runner_claims WHERE task_id = ?", (task_id,))
+            task = self._revised(current, {
+                "status": "in_progress", "assignee": assignee, "start_authorized": False,
+                "taken_over_from": {"kind": "agent", "id": previous["id"], "revision": current["revision"]},
+                "runner_error": None, "runner_started_at": None, "runner_finished_at": None,
+            })
+            self._write_task(db, task)
+            self._append_history(db, task, "take_over", actor)
+            return self._project_task(db, task)
 
     def _task_for_change(self, db: sqlite3.Connection, task_id: str, revision: int,
                          authorize: Callable[[dict[str, Any]], None],
