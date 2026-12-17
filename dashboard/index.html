@@ -4,15 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Virtual AI Factory</title>
-<meta name="description" content="Jumeau numérique open source pour explorer le pilotage des projets et agents IA, les décisions humaines et les flux de modèles dans une organisation fictive.">
+<meta name="description" content="Explore an open-source 3D AI factory. Assign work to people and agents, review evidence and investigate model routing.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Virtual AI Factory">
-<meta property="og:description" content="Un jumeau numérique open source pour explorer le pilotage des projets IA, les décisions et les flux de modèles.">
-<meta property="og:image" content="https://alebgl77.github.io/ai-factory/docs/media/ai-factory-cover.fr.jpg">
+<meta property="og:title" content="Virtual AI Factory · Human and agent teams">
+<meta property="og:description" content="Follow a task from delegation through human review in a fictional organization.">
+<meta property="og:image" content="https://alebgl77.github.io/ai-factory/docs/identity/cover.jpg">
 <meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:width" content="1774">
-<meta property="og:image:height" content="887">
-<meta property="og:image:alt" content="AI FACTORY. Le poste de pilotage de l’IA. Agents, décisions et modèles. Une usine IA en coupe illumine la couverture.">
+<meta property="og:image:alt" content="AI Factory. The ERP timed out. Should you retry?">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="exercise/uc04.css">
 <link rel="stylesheet" href="companion/handoff.css">
@@ -31,6 +29,7 @@
 <script>
   try { var p = JSON.parse(localStorage.getItem('aiFactoryRef.prefs') || '{}'); if (p.theme === 'light' || p.theme === 'dark') document.documentElement.setAttribute('data-theme', p.theme); } catch (e) {}
 </script>
+<link rel="stylesheet" href="assets/demo-identity.css">
 <link rel="stylesheet" href="assets/factory-dashboard.css">
 <script type="importmap">
 {
@@ -50,7 +49,7 @@
           alt="" width="2172" height="724" decoding="async" fetchpriority="low">
       </template>
       <div class="demo-entry-intro">
-        <p class="demo-entry-kicker" id="demoEntryKicker">AI Factory · Démo publique</p>
+        <p class="demo-entry-kicker factory-name" id="demoEntryKicker">AI Factory · Démo publique</p>
         <h2 class="demo-entry-title" id="demoEntryTitle">Le poste de pilotage de l’IA</h2>
         <p class="demo-entry-copy" id="demoEntryCopy">Explorez les projets, les décisions et les flux d’une organisation fictive.</p>
       </div>
@@ -4057,6 +4056,7 @@ function setLanguage(lang) {
   document.documentElement.lang = lang;
   $('languageSelect').value = lang;
   $('languageSelect').setAttribute('aria-label', ui('Language', 'Langue'));
+  document.querySelector('.kpis').setAttribute('aria-label', ui('Occupancy and space availability', 'Présence et disponibilité des espaces'));
   $('brandSubtitle').textContent = ui('Open-source digital twin · fictional demo', 'Jumeau numérique open source · démo fictive');
   $('exerciseLaunch').textContent = ui('UC-04 workshop', 'Atelier UC-04');
   $('exercise2d').textContent = ui('2D workshop', 'Atelier 2D');

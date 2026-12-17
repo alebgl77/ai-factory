@@ -1536,6 +1536,25 @@ if (!process.env.E2E_BASE_URL) {
           await projects.click();
           await demo.locator('.portfolio[data-portfolio-state="demo"]').waitFor();
         }
+        if (!isMobile) {
+          await demo.setViewportSize({ width: 1280, height: 720 });
+          const workArea = await demo.locator('#cBody').evaluate(async body => {
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            const { top, bottom } = body.getBoundingClientRect();
+            return {
+              visibleHeight: Math.min(innerHeight, bottom) - Math.max(0, top),
+              width: body.clientWidth, contentWidth: body.scrollWidth,
+              pageWidth: document.documentElement.scrollWidth,
+            };
+          });
+          check(`${mode}: the 720p portfolio has at least 360px for work without horizontal scrolling`,
+            workArea.visibleHeight >= 360 && workArea.contentWidth <= workArea.width && workArea.pageWidth <= 1280,
+            JSON.stringify(workArea));
+          if (visualDir && mode === 'same-origin') {
+            await demo.screenshot({ path: path.join(visualDir, 'ai-factory-portfolio-720p.png'), animations: 'disabled' });
+          }
+          await demo.setViewportSize({ width: 1440, height: 900 });
+        }
         await demo.keyboard.press('Tab');
         const consoleCloseFocused = await demo.locator('#cClose').evaluate(el => el === document.activeElement);
         await demo.keyboard.press('Shift+Tab');

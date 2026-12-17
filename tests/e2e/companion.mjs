@@ -9,7 +9,7 @@ let chromium;
 try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = createRequire(import.meta.url)('playwright')); }
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const sources = new Map([
-  'assets/factory-demo-decision.js',
+  'assets/factory-demo-decision.js', 'assets/demo-identity.css',
   'companion/index.html', 'companion/companion.css', 'companion/companion.js', 'companion/demo.js',
   'companion/demo-policies.js', 'companion/observatory.css', 'companion/observatory-model.js', 'companion/observatory.js',
   'companion/handoff.css', 'companion/handoff.js', 'companion/vendor/qrcode.js',

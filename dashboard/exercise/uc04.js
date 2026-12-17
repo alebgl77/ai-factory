@@ -167,9 +167,11 @@
     host.lang = lang;
     if (standalone) document.documentElement.lang = lang;
     const steps = t.stageNames.map((label, index) => `<li${index === state.step ? ' aria-current="step"' : ''}${index < state.step ? ' data-complete="true"' : ''}><span>0${index + 1}</span>${label}</li>`).join('');
-    host.innerHTML = `<header class="uc04-header"><div><p class="uc04-kicker">Virtual AI Factory / ${t.workshop}</p><h1 id="uc04-title">${t.title}</h1></div>
-      <div class="uc04-tools"><select aria-label="${t.language}" data-uc04-lang><option value="en" lang="en"${lang === 'en' ? ' selected' : ''}>EN</option><option value="fr" lang="fr"${lang === 'fr' ? ' selected' : ''}>FR</option></select>
-      ${standalone ? `<a href="../index.html?lang=${lang}">${t.dashboard} ↗</a>` : `<button type="button" class="uc04-close" data-uc04-action="close" aria-label="${t.close}">×</button>`}</div>
+    const tools = `<div class="uc04-tools"><select aria-label="${t.language}" data-uc04-lang><option value="en" lang="en"${lang === 'en' ? ' selected' : ''}>EN</option><option value="fr" lang="fr"${lang === 'fr' ? ' selected' : ''}>FR</option></select>
+      ${standalone ? `<a href="../index.html?lang=${lang}">${t.dashboard} ↗</a>` : `<button type="button" class="uc04-close" data-uc04-action="close" aria-label="${t.close}">×</button>`}</div>`;
+    const bar = standalone ? `<div class="factory-bar"><span class="factory-name">AI Factory</span>${tools}</div>` : '';
+    host.innerHTML = `${bar}<header class="uc04-header"><div><p class="uc04-kicker">${t.workshop}</p><h1 id="uc04-title">${t.title}</h1></div>
+      ${standalone ? '' : tools}
       <p class="uc04-intro">${t.intro}</p></header>
       <div class="uc04-file"><div><p class="uc04-badge">${t.badge}</p><strong>${scenario.id} / ${t.caseName}</strong></div>
         <dl><div><dt>${t.baseline}</dt><dd>${scenario.baseline}</dd></div><div><dt>${t.candidate}</dt><dd>${scenario.candidate}</dd></div><div><dt>${t.sensitivity}</dt><dd>${scenario.classification}</dd></div></dl></div>

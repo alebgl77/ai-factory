@@ -2,17 +2,18 @@
 
 **English** · [Français](README.fr.md) · [MIT license](LICENSE) · [CI status](https://github.com/alebgl77/ai-factory/actions/workflows/ci.yml)
 
-**An open-source digital twin for operating enterprise AI.**
+**Who takes over when an agent gets stuck?**
 
-Follow work by people and agents, review decisions with their evidence, and inspect model
-routing and token costs from a 3D workspace. The repository includes a browser demo and a
-self-hosted stack for private pilots.
+Open **Projects and tasks** on the 3D floor. Follow an assignment, see what blocks it and inspect the evidence the agents returned. The browser demo uses fictional data. No account or model key required.
 
-**[Open the 3D demo](https://alebgl77.github.io/ai-factory/?lang=en)** · [Documentation](docs/README.md) · [Install](#local-quick-start-no-key-at-all) · [Architecture](docs/ARCHITECTURE.md) · [Technologies](#technology-stack)
+**[Open the 3D demo](https://alebgl77.github.io/ai-factory/?lang=en)** · [Install](#local-quick-start-no-key-at-all) · [Architecture](docs/ARCHITECTURE.md) · [Technologies](#technologies) · [Documentation](docs/README.md)
 
 **[The ERP timed out. Should your agent retry?](https://alebgl77.github.io/ai-factory/docs/agent-approval.html)** Make three decisions in about 90 seconds, then [reproduce the result with the SDK](docs/ERP_BENCHMARK.md). See why changing the reference creates a second draft in the example ERP.
 
 <a href="https://alebgl77.github.io/ai-factory/docs/agent-approval.html"><img src="dashboard/docs/identity/cover.jpg" width="1280" alt="AI Factory. The ERP timed out. Should you retry? Three decisions, one draft order."></a>
+
+<details>
+<summary>Other demo paths and recordings</summary>
 
 | Explore the public demo | What to try |
 |---|---|
@@ -22,35 +23,6 @@ self-hosted stack for private pilots.
 | **Models** | Run a routing scenario in the [AI Flow Lab](https://alebgl77.github.io/ai-factory/docs/flow-lab.html?lang=en) and inspect the token and latency estimates. |
 
 The demo runs in the browser with fictional data and needs no provider keys. [Visual guide to the five workflows](https://alebgl77.github.io/ai-factory/docs/index.en.html#visual-tour)
-
-**Private pilot.** Configure SSO and business-unit policies, connect approved model targets and collect operating evidence from authorized producers. [Compose](docs/DEPLOYMENT.en.md) · [Kubernetes](docs/KUBERNETES.md)
-
-<a id="technologies"></a>
-
-## Technology stack
-
-### Reference stack
-
-| Layer | Technologies and roles |
-|---|---|
-| **Interface and API** | <img src="dashboard/docs/media/tech/threejs.svg" width="24" height="24" alt=""> **Three.js** for the 3D twin · <img src="dashboard/docs/media/tech/fastapi.svg" width="24" height="24" alt=""> **FastAPI** for the aggregation API |
-| **Deployment and routing** | **Docker Compose** for the reference stack · <img src="dashboard/docs/media/tech/kubernetes.svg" width="24" height="24" alt=""> **Kubernetes** and <img src="dashboard/docs/media/tech/helm.svg" width="24" height="24" alt=""> **Helm** for an alternative deployment · <img src="dashboard/docs/media/tech/caddy.svg" width="24" height="24" alt=""> **Caddy** for the edge · **LiteLLM** for model routing |
-| **Observability** | <img src="dashboard/docs/media/tech/prometheus.svg" width="24" height="24" alt=""> **Prometheus** for metrics · **Grafana** for dashboards · **Loki** for logs · <img src="dashboard/docs/media/tech/langfuse.svg" width="24" height="24" alt=""> **Langfuse** for model traces |
-| **Retrieval** | <img src="dashboard/docs/media/tech/qdrant.svg" width="24" height="24" alt=""> **Qdrant** for vector storage and collection telemetry in the Compose reference stack |
-
-The Helm deployment uses operator-managed model and telemetry services. See the [environment comparison](docs/README.md#choose-an-environment) for what each deployment includes.
-
-### Optional integrations
-
-| Integration | Scope |
-|---|---|
-| **Model serving** | <img src="dashboard/docs/media/tech/vllm.svg" width="24" height="24" alt=""> **vLLM** for local GPU inference · <img src="dashboard/docs/media/tech/ollama.svg" width="24" height="24" alt=""> **Ollama** for the VPS CPU profile. [Model placement](#compose-model-placement) |
-| **Agent tools** | <img src="dashboard/docs/media/tech/mcp.svg" width="24" height="24" alt=""> **MCP** over local stdio for the adaptive Workbench. [MCP setup](docs/ADAPTIVE_WORKBENCH.md#connect-an-mcp-client) |
-| **CRM** | **Salesforce**, **HubSpot** and <img src="dashboard/docs/media/tech/twenty.svg" width="24" height="24" alt=""> **Twenty** for read-only opportunity and company data. [CRM setup](docs/ADAPTIVE_WORKBENCH.md#connect-salesforce-hubspot-or-twenty) |
-| **ERP** | **Odoo** via a read-only probe. Live draft creation requires an operator-supplied adapter and its own approval flow. [ERP adapter](docs/ADAPTIVE_WORKBENCH.md#connect-a-draft-erp-adapter) |
-| **Usage governance** | **Open Shadow AI** runs separately. The operator bridge imports aggregate evidence into the Observatory. [Observatory setup](docs/SHADOW_AI.md#connect-open-shadow-ai) |
-
-[Logo credits and usage terms](dashboard/docs/media/tech/README.md)
 
 ## See the Factory in action
 
@@ -83,11 +55,18 @@ history to find the recorded decision and simulated receipt.
 
 [Technical diagram](docs/ARCHITECTURE.md#deployment-and-approval-paths) · [Annotated floor plan](docs/ARCHITECTURE.md#2d-floor-plan)
 
+</details>
+
+**Private pilot.** Configure SSO and business-unit policies, connect approved model targets and collect operating evidence from authorized producers. [Compose](docs/DEPLOYMENT.en.md) · [Kubernetes](docs/KUBERNETES.md)
+
 ## Try it
 
 | In your browser | In GitHub Codespaces | On your machine |
 |---|---|---|
 | **[Open the live demo](https://alebgl77.github.io/ai-factory/?lang=en)** with the embedded fictional dataset. | **[Launch Codespaces](https://codespaces.new/alebgl77/ai-factory)**. The dev container generates local secrets and starts the `sim` profile. | **[Start the Compose demo](#local-quick-start-no-key-at-all)** with simulated model providers and GPU telemetry. |
+
+<details>
+<summary>Team workshop, Workbench and keyboard shortcuts</summary>
 
 Then, in the dashboard: press `M` (or the **Visit** button) to walk through the factory in first
 person, `U` to open the factory console (register, FinOps, pipeline, data loop, placement,
@@ -101,6 +80,8 @@ Use the **Decision Companion** from the dashboard or workshop to open the Workbe
 Embed the **adaptive Workbench** in an agent or application with `python -m pip install ./api`, then run `python examples/adaptive_workbench.py`. The [integration guide](docs/ADAPTIVE_WORKBENCH.md) covers working methods, the MCP skill, approval channels and ERP recovery.
 
 Open the **AI Usage Observatory** on the map or in the Factory tab. The protected mode connects the Open Shadow AI evidence rollup, maps monthly team usage, tracks adoption of alternatives and records governance decisions with separate approval. [Observatory guide](docs/SHADOW_AI.md)
+
+</details>
 
 ### Local quick start (no key at all)
 
@@ -136,25 +117,44 @@ the embedded demo snapshots (one in English, one in French) and shows an *Offlin
 The Helm chart supports a local Kubernetes demo and an authenticated private pilot with
 operator-managed services. [Install Kubernetes](docs/KUBERNETES.md) · [Operate Kubernetes](docs/KUBERNETES_OPERATIONS.md) · [Deploy with Compose](docs/DEPLOYMENT.en.md)
 
-## What the factory does
+<a id="technologies"></a>
 
-| Priority | Capability | Where |
-|---|---|---|
-| P0 | Use-case register, AI Act risk tiers (prohibited, high risk under Annex III / Annex I, limited under Art. 50, minimal), NIST AI RMF cycle (GOVERN, MAP, MEASURE, MANAGE) crosswalked with the AI Act and ISO/IEC 42001, **risk reassessment on every model version change** | `config/usecases/`, `config/frameworks/`, `api/app/engines/risk.py`, "Register" console |
-| P0 | Token and GPU costs per use case, showback / chargeback, 8 waste alert rules | `config/factory.yaml`, `engines/costs.py`, "FinOps" console |
-| P1 | LLMOps / RAG pipeline: ingestion → indexing → versioning → evaluation gates → deployment and rollback receipts from authorized producers. The demo simulates the sequence. | [Operating evidence](docs/OPERATING_EVIDENCE.md), "Pipeline" console |
-| P1 | Data loop on drift: reindexing, evaluation-set updates, routing changes, human review. No fine-tuning or retraining | `engines/dataloop.py`, "Data loop" console |
-| P1 | Hybrid placement cloud → VPS → local GPU. Direct C3/C4 requests require a local GPU and fail if it is unavailable. The placement simulator recommends waiting in that case and does not enqueue work | `engines/placement.py`, `compose/litellm/config.yaml`, "Placement" console |
-| P2 | Agent Ops room: TTFT, tokens per task, vector latency, SLOs | `engines/agentops.py`, consoles O1/O2, Grafana dashboard `agent-ops` |
-| P2 | Self-service catalog of models, agents, MCP tools and integrated GitHub repositories | `config/catalog/`, "Catalog" console |
-| P2 | Skills Lab and R&D Lab in 3D, tied to roles and to AI Act Art. 4 (AI literacy, as rewritten in 2026) | `config/skills.yaml`, rooms S1, X1–X3 |
-| + | **Visit mode**, Street View style: drag the character onto the floor, walk in first person (keyboard, click on the floor, touchpad), interact with desks, rooms, people, screens and the rack; minimap with the status of each space | **Visit** button or `M` key |
-| + | **English and French** dashboard, localizable API data (`?lang=en\|fr`), configuration (`{en, fr}` mappings) and operator guides | [Interface contract](docs/CONTRACT.md), section 9 |
-| + | Optional visual pack generated in ChatGPT (textures, decor, portraits, mascot) with a procedural fallback | [docs/ASSETS.md](docs/ASSETS.md) |
+## Technology stack
+
+<details>
+<summary>Reference stack and optional integrations</summary>
+
+### Reference stack
+
+| Layer | Technologies and roles |
+|---|---|
+| **Interface and API** | <img src="dashboard/docs/media/tech/threejs.svg" width="24" height="24" alt=""> **Three.js** for the 3D twin · <img src="dashboard/docs/media/tech/fastapi.svg" width="24" height="24" alt=""> **FastAPI** for the aggregation API |
+| **Deployment and routing** | **Docker Compose** for the reference stack · <img src="dashboard/docs/media/tech/kubernetes.svg" width="24" height="24" alt=""> **Kubernetes** and <img src="dashboard/docs/media/tech/helm.svg" width="24" height="24" alt=""> **Helm** for an alternative deployment · <img src="dashboard/docs/media/tech/caddy.svg" width="24" height="24" alt=""> **Caddy** for the edge · **LiteLLM** for model routing |
+| **Observability** | <img src="dashboard/docs/media/tech/prometheus.svg" width="24" height="24" alt=""> **Prometheus** for metrics · **Grafana** for dashboards · **Loki** for logs · <img src="dashboard/docs/media/tech/langfuse.svg" width="24" height="24" alt=""> **Langfuse** for model traces |
+| **Retrieval** | <img src="dashboard/docs/media/tech/qdrant.svg" width="24" height="24" alt=""> **Qdrant** for vector storage and collection telemetry in the Compose reference stack |
+
+The Helm deployment uses operator-managed model and telemetry services. See the [environment comparison](docs/README.md#choose-an-environment) for what each deployment includes.
+
+### Optional integrations
+
+| Integration | Scope |
+|---|---|
+| **Model serving** | <img src="dashboard/docs/media/tech/vllm.svg" width="24" height="24" alt=""> **vLLM** for local GPU inference · <img src="dashboard/docs/media/tech/ollama.svg" width="24" height="24" alt=""> **Ollama** for the VPS CPU profile. [Model placement](#compose-model-placement) |
+| **Agent tools** | <img src="dashboard/docs/media/tech/mcp.svg" width="24" height="24" alt=""> **MCP** over local stdio for the adaptive Workbench. [MCP setup](docs/ADAPTIVE_WORKBENCH.md#connect-an-mcp-client) |
+| **CRM** | **Salesforce**, **HubSpot** and <img src="dashboard/docs/media/tech/twenty.svg" width="24" height="24" alt=""> **Twenty** for read-only opportunity and company data. [CRM setup](docs/ADAPTIVE_WORKBENCH.md#connect-salesforce-hubspot-or-twenty) |
+| **ERP** | **Odoo** via a read-only probe. Live draft creation requires an operator-supplied adapter and its own approval flow. [ERP adapter](docs/ADAPTIVE_WORKBENCH.md#connect-a-draft-erp-adapter) |
+| **Usage governance** | **Open Shadow AI** runs separately. The operator bridge imports aggregate evidence into the Observatory. [Observatory setup](docs/SHADOW_AI.md#connect-open-shadow-ai) |
+
+[Logo credits and usage terms](dashboard/docs/media/tech/README.md)
+
+</details>
 
 ## Architecture
 
 [![Open the interactive architecture atlas. Diagram of the public demo, the private edge, business-unit access, local inference and the Workbench decision flow.](dashboard/docs/media/architecture.en.svg)](https://alebgl77.github.io/ai-factory/docs/architecture.en.html)
+
+<details>
+<summary>Deployment, model placement and configuration</summary>
 
 ```text
 Browser (3D dashboard, no token) ──HTTPS──► edge (Caddy: TLS, optional auth)
@@ -230,7 +230,33 @@ read endpoint accepts `?lang=en|fr`; the default comes from `FACTORY_DEFAULT_LAN
 unset). After a change: `python scripts/validate_config.py`, then
 `python scripts/build_snapshot.py` to regenerate the dashboard's offline snapshots.
 
+</details>
+
+<details>
+<summary>Capabilities and limits</summary>
+
+## What the factory does
+
+| Priority | Capability | Where |
+|---|---|---|
+| P0 | Use-case register, AI Act risk tiers (prohibited, high risk under Annex III / Annex I, limited under Art. 50, minimal), NIST AI RMF cycle (GOVERN, MAP, MEASURE, MANAGE) crosswalked with the AI Act and ISO/IEC 42001, **risk reassessment on every model version change** | `config/usecases/`, `config/frameworks/`, `api/app/engines/risk.py`, "Register" console |
+| P0 | Token and GPU costs per use case, showback / chargeback, 8 waste alert rules | `config/factory.yaml`, `engines/costs.py`, "FinOps" console |
+| P1 | LLMOps / RAG pipeline: ingestion → indexing → versioning → evaluation gates → deployment and rollback receipts from authorized producers. The demo simulates the sequence. | [Operating evidence](docs/OPERATING_EVIDENCE.md), "Pipeline" console |
+| P1 | Data loop on drift: reindexing, evaluation-set updates, routing changes, human review. No fine-tuning or retraining | `engines/dataloop.py`, "Data loop" console |
+| P1 | Hybrid placement cloud → VPS → local GPU. Direct C3/C4 requests require a local GPU and fail if it is unavailable. The placement simulator recommends waiting in that case and does not enqueue work | `engines/placement.py`, `compose/litellm/config.yaml`, "Placement" console |
+| P2 | Agent Ops room: TTFT, tokens per task, vector latency, SLOs | `engines/agentops.py`, consoles O1/O2, Grafana dashboard `agent-ops` |
+| P2 | Self-service catalog of models, agents, MCP tools and integrated GitHub repositories | `config/catalog/`, "Catalog" console |
+| P2 | Skills Lab and R&D Lab in 3D, tied to roles and to AI Act Art. 4 (AI literacy, as rewritten in 2026) | `config/skills.yaml`, rooms S1, X1–X3 |
+| + | **Visit mode**, Street View style: drag the character onto the floor, walk in first person (keyboard, click on the floor, touchpad), interact with desks, rooms, people, screens and the rack; minimap with the status of each space | **Visit** button or `M` key |
+| + | **English and French** dashboard, localizable API data (`?lang=en\|fr`), configuration (`{en, fr}` mappings) and operator guides | [Interface contract](docs/CONTRACT.md), section 9 |
+| + | Optional visual pack generated in ChatGPT (textures, decor, portraits, mascot) with a procedural fallback | [docs/ASSETS.md](docs/ASSETS.md) |
+
+</details>
+
 ## Security
+
+<details>
+<summary>Security checks and operator guides</summary>
 
 ### Security & trust at a glance
 
@@ -264,6 +290,54 @@ rotation, backups, retention) are in the
 - [docs/SECURITY_CONTROLS.md](docs/SECURITY_CONTROLS.md): controls mapped to OWASP LLM Top 10 2025, OWASP ASVS 5.0, NIST SSDF, CIS Docker, ISO/IEC 27001:2022, with NIS2 and DORA pointers
 - [SECURITY.md](SECURITY.md): report a vulnerability (private reporting, acknowledgement within 72 h) and verify a release
 
+</details>
+
+<details>
+<summary>Tests and checks</summary>
+
+## Tests and checks
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install --require-hashes -r api/requirements-dev.txt -r api/requirements-mcp.txt
+(cd api && python -m pytest -q)           # engines (risk, costs, pipeline, placement…), i18n and API
+python scripts/validate_config.py         # consistency of config/
+python scripts/build_snapshot.py --check  # embedded EN and FR snapshots are up to date
+python scripts/check_licenses.py          # license compatibility (dependencies, images, submodules)
+pip install -r scripts/requirements-assets.txt && python -m pytest -q tests/assets   # visual pack pipeline
+./scripts/scan_secrets.sh .               # gitleaks
+npm ci --prefix tests/e2e --ignore-scripts --no-audit --no-fund
+tests/e2e/node_modules/.bin/playwright install chromium
+THREE_VENDOR_DIR=tests/e2e/node_modules/three node tests/e2e/run.mjs
+E2E_BASE_URL=http://localhost node tests/e2e/run.mjs                 # e2e against the deployed stack
+```
+
+CI runs the core checks on pushes and pull requests. The Compose smoke and Kubernetes jobs run
+on relevant changes or by manual dispatch. [Workflow](.github/workflows/ci.yml) · [Verified scope](docs/README.md#choose-an-environment)
+
+</details>
+
+## Roadmap
+
+Follow the [enterprise roadmap](https://alebgl77.github.io/ai-factory/docs/roadmap.html?lang=en)
+for delivery stages, prerequisites and validation criteria.
+
+## Contributing
+
+Contributions are welcome: issues, anonymized `config/` examples, corrections to the regulatory
+mappings (with a primary source), code. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[code of conduct](CODE_OF_CONDUCT.md). If you use the project in your work, see
+[CITATION.cff](CITATION.cff).
+
+## Documentation
+
+The [technical documentation](docs/README.md) organizes the guides by role, environment and
+data flow. The [interactive guide](https://alebgl77.github.io/ai-factory/docs/index.en.html)
+covers the dashboard and the path to a private pilot. [Documentation en français](docs/fr/README.md)
+
+<details>
+<summary>Licensing, submodules and visual assets</summary>
+
 ## Licenses
 
 The code of this repository is under the **MIT** license ([LICENSE](LICENSE)). Grafana and Loki
@@ -289,43 +363,7 @@ textures, backdrop, artwork, team portraits, visit-mode mascot, isometric hero) 
 in ChatGPT from ready-to-paste prompts, then optimized and bundled by
 `scripts/build_assets.py`: [docs/ASSETS.md](docs/ASSETS.md).
 
-## Tests and checks
-
-```bash
-python -m venv .venv && . .venv/bin/activate
-pip install --require-hashes -r api/requirements-dev.txt -r api/requirements-mcp.txt
-(cd api && python -m pytest -q)           # engines (risk, costs, pipeline, placement…), i18n and API
-python scripts/validate_config.py         # consistency of config/
-python scripts/build_snapshot.py --check  # embedded EN and FR snapshots are up to date
-python scripts/check_licenses.py          # license compatibility (dependencies, images, submodules)
-pip install -r scripts/requirements-assets.txt && python -m pytest -q tests/assets   # visual pack pipeline
-./scripts/scan_secrets.sh .               # gitleaks
-npm ci --prefix tests/e2e --ignore-scripts --no-audit --no-fund
-tests/e2e/node_modules/.bin/playwright install chromium
-THREE_VENDOR_DIR=tests/e2e/node_modules/three node tests/e2e/run.mjs
-E2E_BASE_URL=http://localhost node tests/e2e/run.mjs                 # e2e against the deployed stack
-```
-
-CI runs the core checks on pushes and pull requests. The Compose smoke and Kubernetes jobs run
-on relevant changes or by manual dispatch. [Workflow](.github/workflows/ci.yml) · [Verified scope](docs/README.md#choose-an-environment)
-
-## Roadmap
-
-Follow the [enterprise roadmap](https://alebgl77.github.io/ai-factory/docs/roadmap.html?lang=en)
-for delivery stages, prerequisites and validation criteria.
-
-## Contributing
-
-Contributions are welcome: issues, anonymized `config/` examples, corrections to the regulatory
-mappings (with a primary source), code. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the
-[code of conduct](CODE_OF_CONDUCT.md). If you use the project in your work, see
-[CITATION.cff](CITATION.cff).
-
-## Documentation
-
-The [technical documentation](docs/README.md) organizes the guides by role, environment and
-data flow. The [interactive guide](https://alebgl77.github.io/ai-factory/docs/index.en.html)
-covers the dashboard and the path to a private pilot. [Documentation en français](docs/fr/README.md)
+</details>
 
 ## Author
 
