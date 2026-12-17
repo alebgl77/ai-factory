@@ -51,6 +51,7 @@
     policy_tokens: ui('Le nombre de tokens dépasse la limite de la passerelle.', 'The token count exceeds the gateway limit.'),
     restricted_remote: ui('La règle C3/C4 bloque le modèle distant avant toute tentative.', 'The C3/C4 policy blocks the remote model before any attempt.'),
     unavailable: ui('Un modèle indisponible ajoute du délai, sans tokens consommés.', 'An unavailable model adds delay and consumes zero tokens.'),
+    fallback_unavailable: ui('Le repli cible le même modèle en panne. Choisissez un autre modèle autorisé.', 'The fallback points to the failed model. Choose another permitted model.'),
     fallback_used: ui('Le dernier routeur a activé son repli.', 'The last router used its fallback.'),
     unrouted: ui('Le trajet se termine sans atteindre une destination.', 'The path ends before reaching a destination.'),
     execution_limit: ui('La limite de parcours est atteinte.', 'The path reached its traversal limit.'),
