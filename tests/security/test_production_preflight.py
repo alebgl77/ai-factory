@@ -48,6 +48,7 @@ def valid_config():
         OAUTH2_PROXY_OIDC_ISSUER_URL="https://idp.company.internal:8443/realm",
         OAUTH2_PROXY_REDIRECT_URL=f"https://{PRODUCTION_HOST}/oauth2/callback",
         OAUTH2_PROXY_WHITELIST_DOMAINS=PRODUCTION_HOST, OAUTH2_PROXY_CODE_CHALLENGE_METHOD="S256",
+        OAUTH2_PROXY_INSECURE_OIDC_SKIP_NONCE="false", OAUTH2_PROXY_REQUEST_LOGGING="false",
         OAUTH2_PROXY_TRUSTED_PROXY_IPS="10.89.255.2/32", OAUTH2_PROXY_EMAIL_DOMAINS="company.internal",
         OAUTH2_PROXY_COOKIE_SECURE="true", OAUTH2_PROXY_COOKIE_HTTPONLY="true",
         OAUTH2_PROXY_COOKIE_SAMESITE="lax", OAUTH2_PROXY_COOKIE_NAME="__Host-factory-sso",
@@ -80,6 +81,42 @@ def valid_config():
 
 def test_valid_private_hostname_and_explicit_public_edge_bind(valid_config):
     assert production_errors(valid_config) == []
+
+
+@pytest.mark.parametrize("flag", ["OAUTH2_PROXY_INSECURE_OIDC_SKIP_NONCE", "OAUTH2_PROXY_REQUEST_LOGGING"])
+def test_sso_requires_explicit_nonce_and_logging_settings(valid_config, flag):
+    oauth = valid_config["services"]["oauth2-proxy"]["environment"]
+    del oauth[flag]
+    assert production_errors(valid_config)
+    oauth[flag] = "true"
+    assert production_errors(valid_config)
+
+
+@pytest.mark.parametrize("api_rate,gateway_rate", [
+    ("0.92", "1.0"), ("0", "0"), ("-1", "-1"), ("inf", "inf"), ("nan", "nan"), ("invalid", "1"),
+])
+def test_conversion_rate_must_match_across_sources(valid_config, api_rate, gateway_rate):
+    services = valid_config["services"]
+    services["api"]["environment"]["FACTORY_COST_FX"] = api_rate
+    services["litellm"]["environment"]["FACTORY_COST_FX"] = gateway_rate
+    assert any("FACTORY_COST_FX" in error for error in production_errors(valid_config))
+
+
+@pytest.mark.parametrize("mode,groups,threshold,valid", [
+    ("on", "realm:ops, staff", "5", True), ("on", "staff", "100", True),
+    ("on", "realm", "5", False), ("on", "staff,unknown", "5", False), ("on", "", "5", False),
+    ("on", "staff", "4", False), ("off", "", "101", False), ("off", "", "5.5", False),
+    ("invalid", "", "5", False),
+])
+def test_shadow_settings_require_mapped_groups_and_valid_thresholds(valid_config, mode, groups, threshold, valid):
+    api = valid_config["services"]["api"]["environment"]
+    api.update(FACTORY_ROLE_MAP="realm:ops:viewer,staff:editor", FACTORY_SHADOW_AI_ENABLED=mode,
+               FACTORY_SHADOW_AI_GROUPS=groups, FACTORY_SHADOW_AI_PRIVACY_THRESHOLD=threshold)
+    errors = production_errors(valid_config)
+    if valid:
+        assert not errors
+    else:
+        assert any("FACTORY_SHADOW_AI" in error for error in errors)
 
 
 @pytest.mark.parametrize("changes", [
@@ -460,6 +497,7 @@ def test_rendered_production_fixture_passes(profiles, vps_base, chat_base, embed
     )
     rendered = _render_compose(dict.fromkeys(fixture_vars, FIXTURE_VALUE) | {
         "FACTORY_HOST": PRODUCTION_HOST, "FACTORY_SCHEME": "https", "FACTORY_AUTH": "sso",
+        "FACTORY_COST_FX": "0.92",
         "FACTORY_AUTH_MODE": "proxy", "FACTORY_ROLE_MAP": "staff:viewer,governance:approver",
         "FACTORY_BU_POLICY": "/config/business-units.yaml", "FACTORY_GATEWAY_POLICY": "./private-gateway-policy.json",
         "FACTORY_DEMO_MODE": "never", "FACTORY_GUARDRAIL_MODE": "block", "EDGE_BIND": "0.0.0.0",
@@ -472,7 +510,10 @@ def test_rendered_production_fixture_passes(profiles, vps_base, chat_base, embed
         "LOCAL_API_BASE": chat_base, "LOCAL_EMBED_API_BASE": embed_base,
         "SSO_OIDC_ISSUER_URL": "https://idp.company.internal", "SSO_EMAIL_DOMAINS": "company.internal",
     }, *profiles)
-    ports = json.loads(rendered)["services"]["edge"]["ports"]
+    services = json.loads(rendered)["services"]
+    for service in ("api", "litellm"):
+        assert services[service]["environment"]["FACTORY_COST_FX"] == "0.92"
+    ports = services["edge"]["ports"]
     assert all(port["host_ip"] == ("0.0.0.0" if port["target"] in {80, 443} else "127.0.0.1") for port in ports)
     result = _preflight(rendered)
     assert result.returncode == 0, result.stderr

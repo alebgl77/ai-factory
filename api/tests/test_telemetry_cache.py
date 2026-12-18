@@ -4,11 +4,59 @@ import datetime as dt
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier, Event, Lock
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import pytest
 
 from app import live, service
 from app.settings import Settings
+
+
+@pytest.mark.parametrize(("today", "days", "hours", "batches"), [
+    (dt.date(2026, 3, 31), 7, [24, 24, 24, 24, 23, 24, 24], 3),
+    (dt.date(2026, 10, 27), 7, [24, 24, 24, 24, 25, 24, 24], 3),
+    (dt.date(2026, 3, 29), 1, [23], 1),
+    (dt.date(2026, 10, 25), 1, [25], 1),
+    (dt.date(2026, 2, 1), 90, [24] * 90, 1),
+])
+def test_prometheus_usage_covers_each_local_day_once(today, days, hours, batches):
+    tz = ZoneInfo("Europe/Paris")
+    calls = []
+
+    def query_range(query, start, end, step):
+        calls.append(query)
+        assert ("[1d]" if step == 86400 else f"[{step}s]") in query
+        assert start.time() == end.time() == dt.time()
+        timestamps = range(int(start.timestamp()), int(end.timestamp()) + 1, step)
+        return [{"metric": {"usecase": "uc-01", "direction": "in", "model": "m"},
+                 "values": [(ts, step / 3600) for ts in timestamps]}]
+
+    conns = SimpleNamespace(prometheus=SimpleNamespace(query_range=query_range))
+    records = live.usage_from_prometheus(conns, today, days, tz)
+    assert len(calls) == batches * 3
+    assert [row["date"] for row in records] == [
+        (today - dt.timedelta(days=i)).isoformat() for i in reversed(range(days))
+    ]
+    for metric in ("llm_eur", "tokens_in", "requests"):
+        assert [row[metric] for row in records] == hours
+
+
+def test_empty_prometheus_windows_and_output_only_usage():
+    today = dt.date(2026, 3, 31)
+    sample = []
+
+    def query_range(query, start, end, step):
+        if "tokens_total" in query and step == 23 * 3600:
+            return [{"metric": {"direction": "out", "usecase": "uc-01"},
+                     "values": [(end.timestamp(), value) for value in sample]}]
+        return []
+
+    conns = SimpleNamespace(prometheus=SimpleNamespace(query_range=query_range))
+    tz = ZoneInfo("Europe/Paris")
+    assert live.usage_from_prometheus(conns, today, 7, tz) is None
+    sample.append(200)
+    [record] = live.usage_from_prometheus(conns, today, 7, tz)
+    assert record["date"] == "2026-03-29" and record["tokens_out"] == 200
 
 
 def test_independent_live_collectors_overlap():

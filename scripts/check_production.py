@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import ipaddress
 import json
+import math
 import re
 import sys
 from urllib.parse import urlsplit
@@ -166,10 +167,39 @@ def _local_gpu_url(key, value, services, networks, project, private_gpu_hosts):
     return any(address in network for network in PRIVATE_NETWORKS)
 
 
-def _roles_valid(value):
+def _role_groups(value):
     entries = [entry.rpartition(":") for entry in value.split(",") if entry.strip()]
-    return bool(entries) and all(separator and group.strip() and role.strip().lower() in ROLE_NAMES
-                                 for group, separator, role in entries)
+    if any(not separator or not group.strip() or role.strip().lower() not in ROLE_NAMES
+           for group, separator, role in entries):
+        return set()
+    return {group.strip() for group, _, _ in entries}
+
+
+def _shadow_errors(api, role_groups):
+    errors = []
+    mode = _value(api, "FACTORY_SHADOW_AI_ENABLED").strip().lower() or "off"
+    if mode not in {"on", "off"}:
+        errors.append("Set FACTORY_SHADOW_AI_ENABLED to on or off.")
+    if mode == "on":
+        groups = {item.strip() for item in _value(api, "FACTORY_SHADOW_AI_GROUPS").split(",") if item.strip()}
+        if not groups or not groups.issubset(role_groups):
+            errors.append("Map every FACTORY_SHADOW_AI_GROUPS entry explicitly in FACTORY_ROLE_MAP.")
+    # The API parses this setting even when the observatory is disabled.
+    try:
+        threshold = int(_value(api, "FACTORY_SHADOW_AI_PRIVACY_THRESHOLD").strip() or "5")
+    except ValueError:
+        threshold = 0
+    if not 5 <= threshold <= 100:
+        errors.append("Set FACTORY_SHADOW_AI_PRIVACY_THRESHOLD to an integer from 5 to 100.")
+    return errors
+
+
+def _matching_cost_rates(api, gateway):
+    try:
+        rates = [float(_value(env, "FACTORY_COST_FX").strip() or "1.0") for env in (api, gateway)]
+    except ValueError:
+        return False
+    return math.isfinite(rates[0]) and rates[0] > 0 and rates[0] == rates[1]
 
 
 def _configured(value):
@@ -258,14 +288,18 @@ def production_errors(config, *, private_gpu_hosts=()):
         errors.append("Use distinct LiteLLM telemetry and inference credentials.")
     if _value(api, "LITELLM_URL") and not (_configured(telemetry_key) or "LITELLM_TELEMETRY_KEY" in key_files):
         errors.append("Configure the dedicated LITELLM_TELEMETRY_KEY for gateway observation.")
+    if not _matching_cost_rates(api, gateway):
+        errors.append("Set the same finite positive FACTORY_COST_FX on the API and LiteLLM gateway.")
 
     host = _value(edge, "FACTORY_HOST")
     if _value(edge, "FACTORY_SCHEME") != "https" or not _hostname(host):
         errors.append("Set FACTORY_SCHEME to https and FACTORY_HOST to a production DNS hostname.")
     if _value(edge, "FACTORY_AUTH") != "sso" or _value(api, "FACTORY_AUTH_MODE") != "proxy":
         errors.append("Set FACTORY_AUTH to sso and FACTORY_AUTH_MODE to proxy.")
-    if not _roles_valid(_value(api, "FACTORY_ROLE_MAP")) or api.get("FACTORY_DEFAULT_ROLE") != "":
+    role_groups = _role_groups(_value(api, "FACTORY_ROLE_MAP"))
+    if not role_groups or api.get("FACTORY_DEFAULT_ROLE") != "":
         errors.append("Set an explicit FACTORY_ROLE_MAP and leave FACTORY_DEFAULT_ROLE empty.")
+    errors.extend(_shadow_errors(api, role_groups))
     if (_value(api, "FACTORY_DEMO_MODE") != "never"
             or _value(api, "FACTORY_WORKBENCH_MODE") not in {"off", "portfolio"}
             or DEMO_SERVICES.intersection(services)):
@@ -307,6 +341,10 @@ def production_errors(config, *, private_gpu_hosts=()):
         errors.append("Set SSO_OIDC_ISSUER_URL to the production HTTPS issuer.")
     if any(oauth.get(flag, "false") != "false" for flag in OIDC_INSECURE_FLAGS):
         errors.append("Keep OAuth2 proxy verification of issuer, email and TLS certificates enabled.")
+    if oauth.get("OAUTH2_PROXY_INSECURE_OIDC_SKIP_NONCE") != "false":
+        errors.append("Explicitly enable OIDC nonce verification on the OAuth2 proxy.")
+    if oauth.get("OAUTH2_PROXY_REQUEST_LOGGING") != "false":
+        errors.append("Explicitly disable OAuth2 proxy request logging.")
     if (_value(oauth, "OAUTH2_PROXY_REDIRECT_URL") != f"https://{host}/oauth2/callback"
             or _value(oauth, "OAUTH2_PROXY_WHITELIST_DOMAINS") != host
             or _value(oauth, "OAUTH2_PROXY_CODE_CHALLENGE_METHOD") != "S256"):

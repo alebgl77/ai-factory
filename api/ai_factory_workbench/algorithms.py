@@ -136,14 +136,18 @@ def select_route(
     """Apply hard gates before scoring. Observations only tighten declared estimates."""
     history: dict[str, RouteObservation] = {}
     for item in observations:
-        if (item.samples < 5 or not _finite_nonnegative(item.cost)
+        if (type(item.samples) is not int or item.samples < 5 or not _finite_nonnegative(item.cost)
                 or not _finite_nonnegative(item.p95_ms) or not 0 <= item.success_rate <= 1):
             continue
         previous = history.get(item.model_id)
-        # Favor the larger sample and the conservative estimate on a tie.
-        rank = (item.samples, item.cost, item.p95_ms, -item.success_rate)
-        if previous is None or rank > (previous.samples, previous.cost, previous.p95_ms, -previous.success_rate):
+        if previous is None or item.samples > previous.samples:
             history[item.model_id] = item
+        elif item.samples == previous.samples:
+            # A higher cost in one sample must not mask a slower or less reliable peer.
+            history[item.model_id] = RouteObservation(
+                item.model_id, item.samples, max(previous.cost, item.cost),
+                max(previous.p95_ms, item.p95_ms), min(previous.success_rate, item.success_rate),
+            )
 
     scores: list[tuple[float, str]] = []
     for model in candidates:

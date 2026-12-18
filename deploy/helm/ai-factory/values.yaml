@@ -85,6 +85,8 @@ telemetry:
     publicKey: public-key
     secretKey: secret-key
   litellmURL: ""
+  # EUR per gateway price unit. Match FACTORY_COST_FX on the external LiteLLM gateway.
+  costFX: 1.0
   litellmCredentials:
     existingSecret: ""
     key: telemetry-key

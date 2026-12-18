@@ -268,6 +268,48 @@ def test_definitive_erp_conflict_logs_hold_once(tmp_path, monkeypatch):
     assert len(holds) == 1 and holds[0]["reason_code"] == "erp_readback_conflict"
 
 
+@pytest.mark.parametrize("drift", ["initial_read", "write", "lost_response", "readback"])
+def test_erp_target_change_requires_reconciliation_without_a_receipt(tmp_path, drift):
+    class ERP:
+        target = "erp-a"
+        capabilities = AdapterCapabilities(draft_writes=True, idempotency_keys=True)
+        writes = 0
+
+        def ensure_draft(self, external_ref, fields):
+            self.writes += 1
+            if drift in {"write", "lost_response"}:
+                self.target = "erp-b"
+            if drift == "lost_response":
+                raise TimeoutError
+
+        def read_draft(self, external_ref):
+            assert self.target == "erp-a"
+            if not self.writes and drift != "initial_read":
+                return None
+            if drift in {"initial_read", "readback"}:
+                self.target = "erp-b"
+            return DraftReadback("matching-draft", external_ref, case["action"]["fields"])
+
+    path = tmp_path / "workbench.sqlite3"
+    connector = ERP()
+    engine = Workbench(path, connector=connector, crm_source="explicit-crm", cyber_audit=True,
+                       customers=[{"id": "erp-acme", "tenant": "demo", "name": "Atelier Acme",
+                                   "reference": "CRM-ACME"}], defer_execution=True)
+    case = engine.submit({**EVENT, "source": "explicit-crm"}, EDITOR)
+    assert approve(engine, case)["status"] == "applying"
+    with pytest.raises(WorkbenchError, match="^draft_readback_conflict$"):
+        engine.reconcile_pending(case["id"])
+    connector.target = "erp-a"
+    with pytest.raises(WorkbenchError, match="^reconciliation_required$"):
+        engine.reconcile_pending(case["id"])
+    held = engine.get_case(case["id"], APPROVER)
+    assert held["reconciliation_required"] and held["status"] == "applying" and held["receipt"] is None
+    assert engine.pending_execution_ids() == []
+    assert connector.writes == (0 if drift == "initial_read" else 1)
+    events = labels(path)
+    assert events.count("execution.hold") == 1 and "execution.completed" not in events
+
+
 def test_crm_checkpoint_replay_and_withdrawal(tmp_path):
     path = tmp_path / "workbench.sqlite3"
     engine = Workbench(path, cyber_audit=True, crm_sources=(SOURCE,), clock=lambda: NOW,

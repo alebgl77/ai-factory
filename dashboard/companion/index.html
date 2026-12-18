@@ -2,19 +2,26 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="AI Factory companion for agent conversations and human decisions.">
   <title>Companion · AI Factory</title>
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="companion.css">
+  <link rel="stylesheet" href="observatory.css">
+  <link rel="stylesheet" href="../assets/demo-identity.css">
   <script defer src="../assets/factory-demo-decision.js"></script>
+  <script defer src="demo-policies.js"></script>
   <script defer src="demo.js"></script>
+  <script defer src="observatory-model.js"></script>
+  <script defer src="observatory.js"></script>
   <script defer src="companion.js"></script>
 </head>
 <body>
-  <header class="top">
+  <header class="top factory-bar">
     <div class="top-inner">
-      <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 15.5 8 4h3l5 11.5M5 11h9M16 4h5m-3 0v7h3M3 20h18" stroke-linecap="square"/></svg></span><span>AI Factory <small>Companion</small></span></div>
+      <div class="brand factory-name"><span>AI Factory <small>Companion</small></span></div>
       <div class="top-links">
         <a id="return-factory" href="../index.html"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg><span data-i18n="factory">Factory</span></a>
         <label class="sr-only" for="language" data-i18n="language">Language</label>
@@ -28,13 +35,14 @@
       <div>
         <p class="eyebrow" data-i18n="eyebrow">HUMAN OVERSIGHT</p>
         <h1 id="page-title" data-i18n="title">Decision desk</h1>
-        <p class="lede" data-i18n="intro">Review agent proposals, ask questions and record your decisions.</p>
+        <p class="lede" id="workspace-intro" data-i18n="intro">Review agent proposals, ask questions and record your decisions.</p>
       </div>
       <p id="connection" class="mode" role="status"></p>
     </section>
     <nav class="switcher" id="workspace-nav" aria-label="Workspace">
-      <button id="queue-tab" type="button" aria-controls="queue-view" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16l2 9v5H2v-5l2-9Zm-2 9h6l2 2h4l2-2h6"/></svg><span data-i18n="queue">Decision inbox</span><span id="queue-count" class="count" aria-hidden="true">0</span></button>
-      <button id="chat-tab" type="button" aria-controls="chat-view" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 4h18v12H9l-6 4V4Zm4 5h10m-10 3h7"/></svg><span data-i18n="chat">Agent conversation</span></button>
+      <button id="queue-tab" type="button" aria-controls="queue-view" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16l2 9v5H2v-5l2-9Zm-2 9h6l2 2h4l2-2h6"/></svg><span class="full" data-i18n="queue">Decision inbox</span><span class="compact" aria-hidden="true" data-i18n="queueShort">Inbox</span><span id="queue-count" class="count" aria-hidden="true">0</span></button>
+      <button id="chat-tab" type="button" aria-controls="chat-view" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 4h18v12H9l-6 4V4Zm4 5h10m-10 3h7"/></svg><span class="full" data-i18n="chat">Agent conversation</span><span class="compact" aria-hidden="true" data-i18n="chatShort">Conversation</span></button>
+      <button id="observatory-tab" type="button" aria-controls="observatory-view" aria-pressed="false" disabled><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 3v18h18M8 17v-6m5 6V5m5 12V8"/></svg><span data-i18n="observatory">Observatory</span></button>
     </nav>
     <p id="workspace-notice" class="notice" role="status"></p>
 
@@ -131,20 +139,21 @@
         </div>
       </div>
       <div class="chat-context">
-        <p id="chat-context" class="context"></p>
-        <p class="muted" data-i18n="chatHelp">Ask for evidence or request a human review for a strategic or undocumented choice.</p>
+        <p id="chat-context" class="context" role="status"></p>
+        <p class="muted" id="chat-help" data-i18n="chatHelp">Ask for evidence or a human review. Changing case or revision clears this conversation and its draft.</p>
       </div>
       <p id="chat-empty" class="empty-state muted" data-i18n="chatEmpty">Start with a question about the proposal.</p>
       <ol id="messages" class="messages" role="log" aria-live="polite" aria-relevant="additions"></ol>
       <button type="button" id="escalation" class="escalation" data-i18n="openReview" hidden>Open the human review</button>
       <form id="chat-form">
         <label for="message" data-i18n="message">Your message</label>
-        <textarea id="message" maxlength="1000" rows="3" aria-describedby="chat-privacy" required></textarea>
+        <textarea id="message" maxlength="1000" rows="3" aria-describedby="chat-context chat-help chat-privacy" required></textarea>
         <p id="chat-privacy" class="muted privacy" data-i18n="privacy">Questions sent for human review are shared with workspace reviewers. Use only information appropriate for this workspace.</p>
         <div class="buttons"><button type="submit" class="primary" data-i18n="send">Send</button></div>
         <p id="chat-notice" class="notice" role="status"></p>
       </form>
     </section>
+    <section id="observatory-view" aria-labelledby="observatory-tab" hidden></section>
     <noscript>Enable JavaScript to open the Companion. Activez JavaScript pour ouvrir le Compagnon.</noscript>
   </main>
 </body>

@@ -53,7 +53,16 @@ test('unavailable model incurs delay and attempt while repli consumes only its o
   assert.ok(result.followed.some(edge => edge.route === 'fallback'));
 });
 
-test('repli cannot bypass remote classification and does not trigger a second repli', () => {
+test('C3/C4 never retry a failed GPU through an identical fallback', () => {
+  for (const classification of [3, 4]) {
+    const result = sim.run(sim.template(), scenario({ classification, fault: 'gpu' }));
+    assert.deepEqual([result.failed, result.attempts, result.remote, result.tokens], [100, 100, 0, 0]);
+    assert.deepEqual(result.warnings, ['unavailable', 'fallback_unavailable']);
+    assert.equal(result.followed.some(edge => edge.route === 'fallback'), false);
+  }
+});
+
+test('fallback cannot bypass classification or retry its own failed target', () => {
   const graph = sim.template();
   graph.edges.find(edge => edge.route === 'fallback').to = 4;
   const blocked = sim.run(graph, scenario({ classification: 4, fault: 'gpu' }));
@@ -62,8 +71,8 @@ test('repli cannot bypass remote classification and does not trigger a second re
   const down = sim.template();
   down.edges.find(edge => edge.route === 'fallback').to = 4;
   const failed = sim.run(down, scenario({ fault: 'remote' }));
-  assert.deepEqual([failed.failed, failed.attempts, failed.tokens], [100, 200, 0]);
-  assert.equal(failed.followed.filter(edge => edge.route === 'fallback').length, 1);
+  assert.deepEqual([failed.failed, failed.attempts, failed.tokens], [100, 100, 0]);
+  assert.equal(failed.followed.filter(edge => edge.route === 'fallback').length, 0);
 });
 
 test('gateway rejects classification and token caps without a model attempt', () => {
