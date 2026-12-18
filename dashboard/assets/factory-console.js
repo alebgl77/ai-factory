@@ -156,7 +156,8 @@
       const alternatives = data.policies.filter(r => r.status === 'approved').map(r => [r.tool, r.tool]);
       const queue = ui('Decisions pending', 'Décisions en attente');
       return `<p>${ui('A proposal changes the policy only after approval by a different authorized person.', 'Une autre personne habilitée doit approuver la proposition avant toute modification de la politique.')}</p>
-    ${propose === true ? `<form id="shadowProposal" class="shadow-form"><label class="shadow-field">${ui('Tool ID', 'Identifiant de l’outil')}<input data-shadow-field="tool" name="tool" value="${esc(draft.tool)}" maxlength="64" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="internal-ai-studio" required></label>
+    ${propose === true ? `<p id="shadowDraftHint">${ui('Switching tabs or leaving this view clears your unsent proposal.', 'Changer d’onglet ou quitter cette vue efface la proposition non envoyée.')}</p>
+    <form id="shadowProposal" class="shadow-form" aria-describedby="shadowDraftHint"><label class="shadow-field">${ui('Tool ID', 'Identifiant de l’outil')}<input data-shadow-field="tool" name="tool" value="${esc(draft.tool)}" maxlength="64" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="internal-ai-studio" required></label>
     <label class="shadow-field">${ui('Proposed status', 'Statut proposé')}<select data-shadow-field="status" name="status">${shadowOptions([...SHADOW_POLICY].map(([key, value]) => [key, ui(...value)]), draft.status)}</select></label>
     <label class="shadow-field">${ui('Alternative', 'Alternative')}<select data-shadow-field="alternative" name="alternative">${shadowOptions([['', ui('None', 'Aucune')], ...alternatives], draft.alternative)}</select></label>
     <button class="btn" type="submit"${disabled}>${ui('Submit proposal', 'Soumettre la proposition')}</button></form>` : ''}

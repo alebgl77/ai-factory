@@ -91,9 +91,10 @@ The trust boundaries, data flows and threats are detailed in [THREAT_MODEL.md](T
   `caddy hash-password`); the user name is passed to the API.
 - `sso`: OpenID Connect through oauth2-proxy (MIT, profile `sso`), configurable for Microsoft
   Entra ID, Okta, Google Workspace, Keycloak or any OIDC provider (examples in `.env.example`).
-  Authorisation code flow with PKCE `S256`; session in an encrypted `__Host-` cookie, `Secure`,
-  `HttpOnly`, `SameSite=Lax`, 8 hours by default; optional e-mail domain and group gates
-  (`SSO_EMAIL_DOMAINS`, `SSO_ALLOWED_GROUPS`). Pages without a session are redirected to the
+  The proxy uses PKCE `S256` and verifies the OIDC nonce. Test sign-in with your provider before
+  rollout. Proxy request logging is disabled. The encrypted `__Host-` session cookie uses `Secure`,
+  `HttpOnly` and `SameSite=Lax` and lasts eight hours by default. You can restrict access by email
+  domain and group (`SSO_EMAIL_DOMAINS`, `SSO_ALLOWED_GROUPS`). Pages without a session are redirected to the
   provider, API calls get a plain 401. oauth2-proxy refuses to start without a valid
   configuration, and the edge then answers 502 (fail closed).
 
@@ -447,8 +448,10 @@ bundled vLLM services, include `--profile local-gpu` when rendering and deployin
 reached through private DNS, pass `--private-gpu-host HOST` to the preflight once per exact
 hostname. Verify the DNS resolution and outbound network policy on the target.
 
-Keep the rendered JSON out of logs and files because it may contain secrets. The preflight
-requires demo mode, the Workbench and the `sim` profile to be disabled. It rejects unsafe network
+Keep the rendered JSON out of logs and files because it may contain secrets. Disable demo mode
+and the `sim` profile. The preflight accepts Workbench `off` or `portfolio` with decision auditing.
+It checks the OAuth2 proxy flags, Shadow AI group mappings and privacy threshold, and the shared
+LiteLLM conversion rate. It rejects unsafe network
 modes and demo or public-IP GPU endpoints. Verify actual egress along with tenant-specific TLS,
 identity and recovery. [Enterprise security review](ENTERPRISE_SECURITY_REVIEW.md)
 
