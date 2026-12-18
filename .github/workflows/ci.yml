@@ -7,7 +7,8 @@
 #   - actions/checkout never leaves the token in .git/config (persist-credentials: false);
 #   - Python packages install from hash-pinned locks only (pip --require-hashes; each
 #     requirements*.txt is compiled from its requirements*.in by pip-compile --generate-hashes).
-# The workflows themselves are linted on every change (job "workflows": actionlint + zizmor).
+# The workflows themselves are linted on every change (job "workflows": actionlint + zizmor), and
+# the Python, shell and JavaScript sources too (job "lint": Ruff, ShellCheck, ESLint).
 name: ci
 
 on:
@@ -34,6 +35,10 @@ on:
         default: false
 
 permissions: {}
+
+env:
+  # rhysd/actionlint (MIT) 1.7.12, multi-arch index digest; bundles shellcheck and pyflakes.
+  ACTIONLINT_IMAGE: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -175,9 +180,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-    env:
-      # rhysd/actionlint (MIT) 1.7.12, multi-arch index digest; bundles shellcheck and pyflakes.
-      ACTIONLINT_IMAGE: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -197,6 +199,39 @@ jobs:
           # Read-only token: lets zizmor check that every pinned SHA belongs to its repository.
           GH_TOKEN: ${{ github.token }}
         run: '"$RUNNER_TEMP/zizmor/bin/zizmor" --no-progress --format=github .github/workflows .github/dependabot.yml'
+
+  lint:
+    name: Lint (Ruff, ShellCheck, ESLint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install Ruff (hash-pinned wheel)
+        run: |
+          python -m venv "$RUNNER_TEMP/ruff"
+          "$RUNNER_TEMP/ruff/bin/pip" install --disable-pip-version-check --require-hashes --no-deps \
+            --only-binary :all: -r .github/tools/ruff/requirements.txt
+      - name: Ruff (pyflakes and pycodestyle errors, see ruff.toml)
+        run: '"$RUNNER_TEMP/ruff/bin/ruff" check --no-cache --output-format=github .'
+      - name: ShellCheck of every tracked shell script (bundled in the actionlint image)
+        run: |
+          mapfile -t scripts < <(git ls-files '*.sh')
+          docker run --rm --network none -v "$PWD:/repo:ro" --workdir /repo --entrypoint shellcheck \
+            "$ACTIONLINT_IMAGE" "${scripts[@]}"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Install ESLint (CI only, locked with integrity hashes, never shipped)
+        run: npm ci --prefix .github/tools/eslint --ignore-scripts --no-audit --no-fund
+      - name: ESLint (dashboard scripts and pages, browser test tools)
+        run: .github/tools/eslint/node_modules/.bin/eslint --config .github/tools/eslint/eslint.config.mjs --max-warnings 0 .
 
   compose:
     name: Stack (configuration validation)

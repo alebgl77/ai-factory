@@ -47,7 +47,8 @@ def test_check_mode_writes_nothing(tmp_path):
 
 
 def test_texture_becomes_tileable(tmp_path):
-    src = tmp_path / "src"; src.mkdir()
+    src = tmp_path / "src"
+    src.mkdir()
     im = Image.new("RGB", (1024, 1024))
     d = ImageDraw.Draw(im)
     for x in range(1024):  # strong left-to-right gradient: raw edges do not match at all
@@ -60,7 +61,8 @@ def test_texture_becomes_tileable(tmp_path):
 
 
 def test_magenta_background_is_keyed_out(tmp_path):
-    src = tmp_path / "src"; src.mkdir()
+    src = tmp_path / "src"
+    src.mkdir()
     im = Image.new("RGB", (1024, 1024), (255, 0, 255))
     ImageDraw.Draw(im).ellipse([300, 300, 724, 724], fill=(109, 40, 217))
     im.save(src / "logo-factory.png")
@@ -71,7 +73,8 @@ def test_magenta_background_is_keyed_out(tmp_path):
 
 
 def test_portrait_sheet_is_sliced_into_twelve_avatars(tmp_path):
-    src = tmp_path / "src"; src.mkdir()
+    src = tmp_path / "src"
+    src.mkdir()
     sheet = Image.new("RGB", (1536, 1024), (248, 250, 252))
     d = ImageDraw.Draw(sheet)
     for i in range(12):

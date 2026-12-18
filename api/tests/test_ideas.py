@@ -228,7 +228,9 @@ def test_board_cap_global_total_and_persistence(tmp_path, monkeypatch):
 
 def test_search_and_page_span_history_without_leaking_retired_rows_or_provenance(tmp_path):
     api = make_client(tmp_path)
-    clock = lambda: dt.datetime(2026, 11, 7, 12, tzinfo=dt.UTC)
+    def clock():
+        return dt.datetime(2026, 11, 7, 12, tzinfo=dt.UTC)
+
     api.app.state.ideas.clock = clock
     titles = ["Audit ancien", "Audit récent", "Audit finances", "Autre sujet"]
     posts = [

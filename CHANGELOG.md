@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.3.0 (2026-12)
+
+Security: upgrade from 1.2.1. The image gates reported the following HIGH vulnerabilities against
+the 1.2.1 sources from 2026-12-03, and the signed 1.2.1 images predate their fixes.
+
+- Rebuilds the API, Grafana bootstrap and three simulator images with OpenSSL 3.5.10
+  (CVE-2026-107494, CVE-2026-124709) and glibc 2.41-12+deb13u6 (CVE-2026-136270), on a refreshed
+  Python 3.12.16 slim digest.
+- Rebuilds the dashboard image with BusyBox 1.37.0-r32 (CVE-2026-140044) on nginx 1.31.10 and
+  a Node 26.14.0 vendor stage.
+- CI only, never shipped: updates the filelock dependency of pip-audit for its 2026-12 advisories.
+
+Changes:
+
+- Adds an ERP approval and recovery exercise in English and French. It covers three reusable
+  rehearsal scenarios and a guided simulation through a changed amount, a lost response and a
+  verified recovery. It compares the SDK with two reference strategies on a disposable SQLite ERP.
+- Adds a read-only decision observatory to the Decision Companion: bounded decision history,
+  case-level metering, exceptions and evidence fingerprints, with JSON and CSV downloads. Its
+  governance policy replay compares three autonomy levels without approvals or ERP effects.
+- Keeps private cases, drafts and scoped scheduling bound to their authorized view. Aligns OAuth2
+  Proxy settings and conversion rates across deployments, rejects contradictory decision evidence
+  and keeps MCP reads free of side effects.
+- Gives the portfolio the full work area and separates a failed C3 route from a fallback to
+  another model. Defers optional 3D assets and limits visual work on small screens. With the
+  browser's data saver on, 3D details load only on request.
+- `scripts/init_demo_env.py` generates per-service demo credentials without overwriting existing
+  settings. Flow Lab keeps its baselines and normalizes costs by delivered requests.
+- Updates LiteLLM to v1.110.4, ClickHouse to 26.11.10.7, Valkey to 9.2.0, SeaweedFS to 4.56,
+  Ollama to 0.40.21, socket-proxy to 1.14.0 and FastAPI to 0.165.2.
+- CI lints every Python file, shell script and dashboard script with Ruff, ShellCheck and ESLint.
+  Six smoke, SSO and Kubernetes checks no longer depend on a `grep -q` pipeline that SIGPIPE
+  could fail, including the check that the edge does not expose API metrics.
+
+Upgrade: a `.env` created from the former example pins `LITELLM_IMAGE` to v1.108.3. Leave it
+empty to use the v1.110.4 pin of `docker-compose.yml`, or set your mirror explicitly. With Helm,
+set `telemetry.costFX` to the `FACTORY_COST_FX` of your external LiteLLM gateway when it is not 1.0.
+
 ## 1.2.1 (2026-11-27)
 
 - Rejects trailing newlines in peer addresses recorded by the API security log, using a full

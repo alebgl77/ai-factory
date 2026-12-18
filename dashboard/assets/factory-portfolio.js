@@ -411,7 +411,7 @@
         const [kind, ...parts] = val('assignee').split(':');
         body.assignee = { kind, id: parts.join(':') };
       } else if (action === 'submit' && (val('label') || val('ref'))) {
-        if (!val('label') || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(val('ref')) || /[\/:\\\n]|\.\./.test(val('label') + val('ref'))) return null;
+        if (!val('label') || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(val('ref')) || /[/:\\\n]|\.\./.test(val('label') + val('ref'))) return null;
         body.evidence = [{ kind: 'work', label: val('label'), ref: val('ref') }];
       }
       if ((action === 'report_usage' || (action === 'submit' && (val('input') || val('output')))) && row.assignee?.kind === 'agent') {

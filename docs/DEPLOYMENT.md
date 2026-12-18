@@ -26,14 +26,15 @@ Pour la pile simulée, suivez le [démarrage rapide Compose](https://github.com/
 
 ## Vérifier et installer une release
 
-La prochaine version visée est **v1.2.0**, après la réussite de la CI de son commit sur `main`.
-Avant la publication de cette release et de ses artefacts signés, utilisez la qualification
-depuis les sources ci-dessous. Pour une API existante, migrez ses clés LiteLLM avant de démarrer
-la nouvelle image. [Migration des clés](fr/SECURITY.md#14-guide-de-durcissement-pour-la-production)
+Installez la [dernière release signée](https://github.com/alebgl77/ai-factory/releases/latest).
+La v1.3.0 est la première dont les images embarquent les correctifs listés dans le [changelog](https://github.com/alebgl77/ai-factory/blob/main/CHANGELOG.md#130-2026-12).
+Avant sa publication, utilisez la qualification depuis les sources ci-dessous plutôt que les
+images 1.2.1. Pour une API antérieure à 1.2.0, migrez ses clés LiteLLM avant de démarrer la
+nouvelle image. [Migration des clés](fr/SECURITY.md#14-guide-de-durcissement-pour-la-production)
 
 Lorsqu'une release fournit le fichier **ai-factory-deploy-${TAG}.tar.gz**, récupérez tous ses fichiers d'actifs dans un même répertoire. Le bundle contient les fichiers Compose et les configurations du commit de la release, ainsi que **release-stack.json** et **docker-compose.release-lock.yml**. L'inventaire indique le commit source, le tag, la plateforme et l'image exacte de chaque service, y compris dans les profils optionnels. L'overlay verrouillé utilise les six images AI Factory signées et les digests de manifeste résolus pour les images des éditeurs tiers. La signature du bundle engage cet inventaire. Les signatures et attestations propres aux images AI Factory se vérifient séparément.
 
-Définissez **TAG** à la version téléchargée, par exemple `TAG=v1.2.0` une fois cette release publiée. Utilisez Bash, Cosign v3, GNU Coreutils et la CLI GitHub avec `gh attestation`. Connectez-vous avec `gh auth login` ou fournissez `GH_TOKEN` au script de vérification d’images via votre gestionnaire de secrets.
+Définissez **TAG** à la version téléchargée, par exemple `TAG=v1.3.0`. Utilisez Bash, Cosign v3, GNU Coreutils et la CLI GitHub avec `gh attestation`. Connectez-vous avec `gh auth login` ou fournissez `GH_TOKEN` au script de vérification d’images via votre gestionnaire de secrets.
 
 ```sh
 set -euo pipefail

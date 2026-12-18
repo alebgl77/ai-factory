@@ -39,6 +39,7 @@ updates:
       - /.github/tools/pip-audit
       - /.github/tools/zizmor
       - /.github/tools/fuzzing
+      - /.github/tools/ruff
     schedule:
       interval: weekly
       day: monday
@@ -75,6 +76,22 @@ updates:
       - dependency-name: three
     groups:
       e2e-tools:
+        patterns: ["*"]
+
+  # CI-only ESLint and its plugins (job lint), locked with integrity hashes in .github/tools/eslint.
+  - package-ecosystem: npm
+    directory: /.github/tools/eslint
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+    groups:
+      lint-tools:
         patterns: ["*"]
 
   # Base images of the images built from this repository, pinned as tag@digest: Dependabot

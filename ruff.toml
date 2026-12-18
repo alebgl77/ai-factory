@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+# Ruff (MIT, CI job lint, hash-pinned in .github/tools/ruff/): pyflakes errors and the
+# pycodestyle statement and syntax rules. Formatting is not enforced.
+target-version = "py312"
+extend-exclude = ["integrations"]
+
+[lint]
+select = ["E4", "E7", "E9", "F"]
+
+[lint.per-file-ignores]
+# These tests import shared pytest fixtures: pyflakes reads each import as unused and each
+# fixture parameter as a redefinition.
+"api/tests/test_assist.py" = ["F401", "F811"]
+"tests/kubernetes/test_chart_core.py" = ["F401", "F811"]

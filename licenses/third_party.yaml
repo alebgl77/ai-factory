@@ -334,7 +334,7 @@ tools:
     spdx: MIT
     license: MIT
     usage: build-time
-    where: ".github/workflows/ci.yml (job workflows), image pinned by digest"
+    where: ".github/workflows/ci.yml (jobs workflows and lint), image pinned by digest; job lint also runs the ShellCheck (GPL-3.0, CI-only, never shipped) that the image bundles for actionlint"
     source: https://github.com/rhysd/actionlint
     check: {file: .github/workflows/ci.yml, pattern: "rhysd/actionlint:([0-9.]+)@"}
   - name: zizmor
@@ -345,6 +345,22 @@ tools:
     where: ".github/workflows/ci.yml (job workflows), hash-pinned in .github/tools/zizmor/"
     source: https://github.com/zizmorcore/zizmor
     check: {file: .github/tools/zizmor/requirements.in, pattern: "zizmor==([0-9.]+)"}
+  - name: ruff
+    version: 0.17.8
+    spdx: MIT
+    license: MIT
+    usage: build-time
+    where: ".github/workflows/ci.yml (job lint, configured by ruff.toml), hash-pinned in .github/tools/ruff/"
+    source: https://github.com/astral-sh/ruff
+    check: {file: .github/tools/ruff/requirements.in, pattern: "ruff==([0-9.]+)"}
+  - name: eslint
+    version: 10.17.0
+    spdx: MIT
+    license: MIT
+    usage: build-time
+    where: ".github/workflows/ci.yml (job lint), with @eslint/js (MIT), globals (MIT) and eslint-plugin-html (ISC); locked with integrity hashes in .github/tools/eslint, never shipped"
+    source: https://github.com/eslint/eslint
+    check: {file: .github/tools/eslint/package.json, pattern: "\"eslint\": \"([0-9.]+)\""}
   - name: pip-audit
     version: 2.10.1
     spdx: Apache-2.0
