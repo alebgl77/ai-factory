@@ -13,7 +13,7 @@ architecture, the threat model and the controls matrix are in
 | Version | Security fixes |
 |---|---|
 | `main` (unreleased) | Yes: every fix lands here first |
-| 1.2.x (latest release line) | Yes |
+| 1.3.x (latest release line) | Yes |
 | Older releases | No: upgrade to the latest release |
 
 A fix is released as a new patch version of the latest release line. The release notes and a
@@ -174,7 +174,7 @@ L'architecture de sécurité, le modèle de menaces et la matrice des contrôles
 | Version | Correctifs de sécurité |
 |---|---|
 | `main` (non publiée) | Oui : tout correctif y arrive d'abord |
-| 1.2.x (dernière ligne de release) | Oui |
+| 1.3.x (dernière ligne de release) | Oui |
 | Releases plus anciennes | Non : passez à la dernière release |
 
 Un correctif est publié comme nouvelle version de correction de la dernière ligne de release. Les

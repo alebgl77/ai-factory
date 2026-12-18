@@ -26,13 +26,15 @@ For the simulated stack, follow the [Compose quick start](https://github.com/ale
 
 ## Verify and install a release
 
-The next target is **v1.2.0**, after its commit passes CI on `main`. Until that release and its
-signed assets are published, use the source qualification path below. For an existing API,
-migrate to scoped LiteLLM credentials before starting the new image. [Credential migration](SECURITY.md#14-production-hardening-guide)
+Install the [latest signed release](https://github.com/alebgl77/ai-factory/releases/latest).
+v1.3.0 is the first release whose images carry the fixes listed in the [changelog](https://github.com/alebgl77/ai-factory/blob/main/CHANGELOG.md#130-2026-12).
+Until it is published, use the source qualification path below rather than the 1.2.1 images.
+For an API older than 1.2.0, migrate to scoped LiteLLM credentials before starting the new
+image. [Credential migration](SECURITY.md#14-production-hardening-guide)
 
 When the release includes **ai-factory-deploy-${TAG}.tar.gz**, download all its assets into one directory. The archive contains the release commit's Compose files and configuration, **release-stack.json** and **docker-compose.release-lock.yml**. The inventory records the commit, tag, platform and exact service images, including optional profiles. The overlay pins the six signed AI Factory images and the resolved third-party manifest digests. The signed checksums cover the archive and its inventory. Verify image signatures and attestations separately.
 
-Set **TAG** to the downloaded version, for example `TAG=v1.2.0` once that release exists. Use Bash, Cosign v3, GNU Coreutils and the GitHub CLI with `gh attestation`. Sign in with `gh auth login` or provide `GH_TOKEN` through your secret manager for the image verification script.
+Set **TAG** to the downloaded version, for example `TAG=v1.3.0`. Use Bash, Cosign v3, GNU Coreutils and the GitHub CLI with `gh attestation`. Sign in with `gh auth login` or provide `GH_TOKEN` through your secret manager for the image verification script.
 
 ```sh
 set -euo pipefail
