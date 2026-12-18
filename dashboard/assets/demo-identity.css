@@ -1,0 +1,48 @@
+/* SPDX-License-Identifier: MIT */
+/* Shared wayfinding. Keep the local controls and the return to the floor together. */
+:root {
+  --factory-night: #121915;
+  --factory-lime: #def584;
+  --factory-text: #f4f8f3;
+  --factory-face: "Segoe UI", system-ui, sans-serif;
+}
+.factory-bar {
+  background: var(--factory-night);
+  color: var(--factory-text);
+  border-bottom: 1px solid #49534d;
+  font-family: var(--factory-face);
+}
+.factory-bar .factory-name {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  color: var(--factory-text);
+  font: 700 1.05rem/1.18 var(--factory-face);
+  letter-spacing: -.025em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.factory-name::before {
+  content: "";
+  background: var(--factory-lime);
+  inline-size: 1.55rem;
+  block-size: 1.35rem;
+  flex: none;
+  clip-path: polygon(0 100%, 0 42%, 32% 14%, 32% 46%, 64% 14%, 64% 46%, 85% 28%, 85% 0, 100% 0, 100% 100%);
+}
+.factory-bar .factory-name small { color: #c4d2c9; letter-spacing: 0; }
+.factory-bar a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--factory-text);
+  text-underline-offset: .2em;
+}
+.factory-bar a:hover { color: var(--factory-lime); text-decoration: underline; }
+.factory-bar :focus-visible { outline: 3px solid var(--factory-lime); outline-offset: 2px; }
+.factory-bar select { color-scheme: dark; color: var(--factory-text); background: #24352f; border-color: #83988b; }
+.factory-bar .top-inner { flex-wrap: wrap; }
+@media (max-width: 24rem) {
+  .factory-bar .factory-name { font-size: .96rem; gap: .4rem; }
+  .factory-bar .top-links a { padding-inline: .1rem; }
+}

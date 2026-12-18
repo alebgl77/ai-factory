@@ -150,10 +150,10 @@ class ActivityIn(_Input):
             raise ValueError("invalid activity interval")
         return self
 
-    def projection(self, unit: str, source: Source, now: dt.datetime) -> dict[str, Any]:
+    def projection(self, unit: str, source: Source, now: dt.datetime | None) -> dict[str, Any]:
         finish = _parse(self.finished_at)
         start = _parse(self.started_at) if self.started_at is not None else None
-        if finish > now + _CLOCK_SKEW:
+        if now is not None and finish > now + _CLOCK_SKEW:
             raise HTTPException(422, detail="invalid_activity")
         return {
             "id": self.id, "actor_type": self.actor_type, "actor_id": self.actor_id,
@@ -164,6 +164,25 @@ class ActivityIn(_Input):
             "tokens": self.tokens.projection(derive_total=source == "reported") if self.tokens is not None else None,
             "supports": [item.model_dump() for item in self.supports],
         }
+
+
+class _StoredActivity(ActivityIn):
+    source: Source
+    duration_ms: int | None
+
+    @classmethod
+    def read(cls, unit: str, event_id: str, finished_at: str, payload: str) -> dict[str, Any]:
+        # A stale or damaged payload must agree with the indexed scope and
+        # window before either the history or the observatory can use it.
+        try:
+            row = cls.model_validate_json(payload)
+        except (ValidationError, OverflowError):
+            raise sqlite3.DataError("invalid stored activity") from None
+        event = row.projection(unit, row.source, now=None)
+        if (row.id != event_id or row.finished_at != finished_at or event != row.model_dump()
+                or (unit == _GLOBAL_WORKBENCH and row.source != "workbench")):
+            raise sqlite3.DataError("inconsistent stored activity")
+        return event
 
 
 @dataclass(frozen=True)
@@ -222,7 +241,8 @@ class ActivityJournal:
         owner_filter = "owner = ? AND " if owner is not None else ""
         marks = ", ".join("?" for _ in units)
         query = f"""
-            SELECT owner, payload FROM activity_events WHERE {owner_filter}finished_at >= ? AND finished_at <= ?
+            SELECT owner, unit, id, finished_at, payload FROM activity_events
+            WHERE {owner_filter}finished_at >= ? AND finished_at <= ?
             AND unit IN ({marks})
             ORDER BY finished_at DESC, id DESC, unit ASC, owner ASC LIMIT ?
         """
@@ -233,8 +253,8 @@ class ActivityJournal:
                 return [], False
             rows = db.execute(query, params).fetchall()
         events = []
-        for subject, payload in rows[:_LIMIT]:
-            event = json.loads(payload)
+        for subject, unit, event_id, finished_at, payload in rows[:_LIMIT]:
+            event = _StoredActivity.read(unit, event_id, finished_at, payload)
             event["user_id"] = subject
             if event["actor_type"] == "user":
                 event["actor_id"] = subject
@@ -290,6 +310,47 @@ def record_workbench_activity(request: Request, access: Access, event: dict[str,
     return True
 
 
+def _window(log: ActivityJournal, days: int) -> tuple[str, str]:
+    now = log.clock().astimezone(dt.UTC)
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0) - dt.timedelta(days=days - 1)
+    return _utc(start), _utc(now)
+
+
+def _measured_usage(events: list[dict[str, Any]]) -> dict[str, int | None]:
+    # Keep a missing dimension unknown across the entire sample, including
+    # failed calls. Only derive a total when both components are available.
+    counts = [Tokens.model_validate(event.get("tokens") or {}).projection(derive_total=True) or {} for event in events]
+    result: dict[str, int | None] = {
+        "calls": len(events), "failed": sum(event["status"] == "failed" for event in events),
+    }
+    for key in ("input", "output", "total"):
+        values = [tokens.get(key) for tokens in counts]
+        result[f"{key}_tokens"] = None if None in values else sum(values)
+    return result
+
+
+def workbench_usage(request: Request, access: Access, case_ids: set[str]) -> tuple[dict | None, dict]:
+    """Only this user's measured Workbench advice, never self-reported usage."""
+    log: ActivityJournal | None = getattr(request.app.state, "activity", None)
+    if log is None:
+        return None, {}
+    scope = _scope(request, access)
+    since, until = _window(log, 90)
+    events, truncated = log.list(scope.subject, scope.readable_units, since, until)
+    grouped: dict[str, list[dict]] = {}
+    for event in events:
+        if event.get("source") != "workbench" or event["actor_type"] != "agent":
+            continue
+        links = event.get("supports") or []
+        if len(links) != 1 or links[0].get("kind") != "work":
+            continue
+        ref = links[0].get("ref")
+        if ref in case_ids:
+            grouped.setdefault(ref, []).append(event)
+    return ({"view": "own", "since": since, "until": until, "truncated": truncated},
+            {ref: _measured_usage(rows) for ref, rows in grouped.items()})
+
+
 class ActivityRoute(APIRoute):
     def get_route_handler(self):
         handler = super().get_route_handler()
@@ -304,7 +365,7 @@ class ActivityRoute(APIRoute):
                 return await handler(request)
             except (RequestValidationError, OverflowError):
                 raise HTTPException(422, detail="invalid_activity") from None
-            except (OSError, sqlite3.Error, json.JSONDecodeError):
+            except (OSError, sqlite3.Error):
                 raise HTTPException(503, detail="activity_unavailable") from None
 
         return handle
@@ -333,9 +394,7 @@ def history(request: Request, access: Reader, days: Literal["7", "30", "90"] = "
         _audit_all(scope, access, status=403)
         raise HTTPException(403, detail="activity_scope_forbidden")
     log: ActivityJournal = request.app.state.activity
-    now = log.clock().astimezone(dt.UTC)
-    since = _utc(now.replace(hour=0, minute=0, second=0, microsecond=0) - dt.timedelta(days=int(days) - 1))
-    until = _utc(now)
+    since, until = _window(log, int(days))
     events, truncated = log.list(scope.subject if view == "own" else None, scope.readable_units, since, until)
     if view == "all":
         _audit_all(scope, access, status=200, count=len(events))

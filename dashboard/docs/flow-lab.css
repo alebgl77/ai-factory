@@ -5,7 +5,7 @@
   --line: #36514a;
   --ink: #f2f4e9;
   --dim: #b1c4bb;
-  --mint: #88e6bc;
+  --mint: #def584;
   --gold: #ecd099;
   --pink: #f6a7a5;
   --blue: #9cbef0;
@@ -40,12 +40,11 @@ p { color: var(--dim); }
 .top-row { min-height: 4rem; display: flex; gap: 1.15rem; align-items: center; justify-content: space-between; }
 .brand, .eyebrow, .sealed, .meta, .mono, .footer { font-family: var(--mono); }
 .brand { color: var(--ink); text-decoration: none; font-weight: 700; letter-spacing: .08em; }
-.brand span { font-weight: 400; color: var(--dim); margin-left: .35rem; }
 nav { display: flex; gap: 1.2rem; }
 nav a { color: var(--dim); font-size: .9rem; }
 .sealed { color: var(--mint); border: 1px solid var(--line); border-radius: 2rem; padding: .23rem .7rem; font-size: .77rem; white-space: nowrap; }
 .sealed [aria-hidden] { width: .47rem; height: .47rem; display: inline-block; background: var(--mint); border-radius: 50%; }
-.hero { padding: 3rem 0 2.2rem; position: relative; overflow: hidden; }
+.hero { padding: 2rem 0 1.6rem; position: relative; overflow: hidden; }
 .hero::after {
   content: ""; position: absolute; right: 0; top: 1.5rem; bottom: 1rem; width: 34%;
   background: repeating-linear-gradient(0deg, transparent 0 27px, #29443c 28px 29px),
@@ -54,9 +53,9 @@ nav a { color: var(--dim); font-size: .9rem; }
 }
 .hero > * { position: relative; z-index: 1; }
 .eyebrow { text-transform: uppercase; letter-spacing: .11em; font-size: .73rem; font-weight: 650; color: var(--mint); }
-h1, h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; line-height: 1.12; }
-h1 { font-size: clamp(2.65rem, 6vw, 6.25rem); letter-spacing: -.055em; margin: .55rem 0 .7rem; }
-h1 em { color: var(--mint); font-weight: 400; }
+h1, h2 { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 650; line-height: 1.12; }
+h1 { font-size: clamp(2.3rem, 4.7vw, 4.5rem); letter-spacing: -.055em; margin: .55rem 0 .7rem; }
+h1 em { color: var(--mint); font-style: normal; }
 .hero p:not(.eyebrow) { max-width: 40rem; font-size: 1.07rem; }
 .meta { padding: 0; margin: 1.35rem 0 0; list-style: none; display: flex; gap: .5rem; flex-wrap: wrap; }
 .meta li { color: var(--gold); border: 1px solid var(--line); font-size: .72rem; padding: .27rem .6rem; background: var(--base); border-radius: .3rem; }

@@ -21,6 +21,16 @@ def test_postgres_major_updates_require_a_separate_migration():
     assert postgres == [{"dependency-name": "postgres", "update-types": ["version-update:semver-major"]}]
 
 
+def test_rehearsal_waits_for_the_final_server_over_loopback():
+    # A default socket probe also succeeds against the temporary initdb server.
+    script = (ROOT / "scripts/rehearse_postgres_upgrade.sh").read_text(encoding="utf-8")
+    probes = [line.split() for line in script.splitlines() if "pg_isready" in line.split()]
+    assert len(probes) == 1
+    probe = probes[0]
+    assert "-h" in probe and probe[probe.index("-h") + 1] == "127.0.0.1"
+    assert "-p" in probe and probe[probe.index("-p") + 1] == "5432"
+
+
 def render(*overlays):
     command = ["docker", "compose", "--env-file", ".env.example", "-f", "docker-compose.yml"]
     for overlay in overlays:
