@@ -10,7 +10,8 @@ the 1.2.1 sources from 2026-12-03, and the signed 1.2.1 images predate their fix
   Python 3.12.16 slim digest.
 - Rebuilds the dashboard image with BusyBox 1.37.0-r32 (CVE-2026-140044) on nginx 1.31.10 and
   a Node 26.14.0 vendor stage.
-- CI only, never shipped: updates the filelock dependency of pip-audit for its 2026-12 advisories.
+- CI only, never shipped: updates the filelock dependency of pip-audit for its 2026-12 advisories,
+  and the CodeQL Action to v4.39.6 for GHSA-r4rr-x8p7-qv2x.
 
 Changes:
 
@@ -29,7 +30,9 @@ Changes:
 - `scripts/init_demo_env.py` generates per-service demo credentials without overwriting existing
   settings. Flow Lab keeps its baselines and normalizes costs by delivered requests.
 - Updates LiteLLM to v1.110.4, ClickHouse to 26.11.10.7, Valkey to 9.2.0, SeaweedFS to 4.56,
-  Ollama to 0.40.21, socket-proxy to 1.14.0 and FastAPI to 0.165.2.
+  Ollama to 0.40.22, Prometheus to v3.17.0, Loki to 3.7.11, Alloy to v1.22.1, vLLM to v0.35.0,
+  DCGM exporter to 4.10.0, socket-proxy to 1.14.0, FastAPI to 0.167.0 and the mock LLM's Uvicorn
+  to 0.56.0.
 - CI lints every Python file, shell script and dashboard script with Ruff, ShellCheck and ESLint.
   Six smoke, SSO and Kubernetes checks no longer depend on a `grep -q` pipeline that SIGPIPE
   could fail, including the check that the edge does not expose API metrics.
@@ -37,6 +40,7 @@ Changes:
 Upgrade: a `.env` created from the former example pins `LITELLM_IMAGE` to v1.108.3. Leave it
 empty to use the v1.110.4 pin of `docker-compose.yml`, or set your mirror explicitly. With Helm,
 set `telemetry.costFX` to the `FACTORY_COST_FX` of your external LiteLLM gateway when it is not 1.0.
+CI does not run the optional `local-gpu` profile: qualify vLLM v0.35.0 on your GPU host first.
 
 ## 1.2.1 (2026-11-27)
 

@@ -325,7 +325,7 @@ services:
 
   # ===================================================================== observability
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     <<: *hardening
     restart: unless-stopped
     read_only: true
@@ -438,7 +438,7 @@ services:
     logging: *logging
 
   loki:
-    image: grafana/loki:3.7.9
+    image: grafana/loki:3.7.11
     <<: *hardening
     restart: unless-stopped
     read_only: true
@@ -496,7 +496,7 @@ services:
     logging: *logging
 
   alloy:
-    image: grafana/alloy:v1.22.0
+    image: grafana/alloy:v1.22.1
     <<: *hardening
     restart: unless-stopped
     user: "473:473"
@@ -934,7 +934,7 @@ services:
   # (the image writes /root/.ollama).
   ollama-vps:
     profiles: [vps]
-    image: ollama/ollama:0.40.21
+    image: ollama/ollama:0.40.22
     <<: *hardening
     restart: unless-stopped
     environment:
@@ -958,7 +958,7 @@ services:
 
   ollama-vps-pull:
     profiles: [vps]
-    image: ollama/ollama:0.40.21
+    image: ollama/ollama:0.40.22
     <<: *hardening
     restart: "no"
     entrypoint: ["ollama", "pull", "${OLLAMA_VPS_MODEL:-qwen3:4b}"]
@@ -976,7 +976,7 @@ services:
   # through a sized /dev/shm instead of the host IPC namespace (vLLM documents both).
   vllm-local:
     profiles: [local-gpu]
-    image: vllm/vllm-openai:v0.33.0
+    image: vllm/vllm-openai:v0.35.0
     <<: *hardening
     restart: unless-stopped
     command:
@@ -1016,7 +1016,7 @@ services:
 
   vllm-embed:
     profiles: [local-gpu]
-    image: vllm/vllm-openai:v0.33.0
+    image: vllm/vllm-openai:v0.35.0
     <<: *hardening
     restart: unless-stopped
     command:
@@ -1056,7 +1056,7 @@ services:
   # profiling metrics, and the hardening could not be tested without a GPU here.
   dcgm-exporter:
     profiles: [local-gpu]
-    image: nvidia/dcgm-exporter:4.9.0
+    image: nvidia/dcgm-exporter:4.10.0
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
