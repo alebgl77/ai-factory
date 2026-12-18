@@ -856,10 +856,13 @@ rehearse_langfuse_v4() {
   metadata="$(printf '{"usecase":"smoke-test","sensitivity":"C1","trace_user_id":"%s"}' "$marker")"
   mock_failure cloud 0
   read -r status model_id <<<"$(llm chat-default "$metadata")"
-  if [ "$status" != 200 ] || [[ "$model_id" != cloud-* ]] \
+  # A C1 call on chat-default: the cloud deployment, or its VPS fallback while the router still
+  # holds the cloud in cooldown after the outage forced by the gateway checks.
+  if [ "$status" != 200 ] || [[ "$model_id" != cloud-* && "$model_id" != vps-* ]] \
     || ! trace_id="$(wait_langfuse_marker "$marker")" \
     || ! observation_id="$(verify_langfuse_trace "$trace_id" "$marker")"; then
-    ko "Langfuse v$LF_V3_VERSION recorded the unique pre-upgrade trace and its observation"
+    ko "Langfuse v$LF_V3_VERSION recorded the unique pre-upgrade trace and its observation" \
+      "HTTP $status, served by ${model_id:-none}"
     return
   fi
   ok "Langfuse v$LF_V3_VERSION recorded the unique pre-upgrade trace and its observation"
