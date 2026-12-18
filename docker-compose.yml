@@ -746,7 +746,7 @@ services:
     logging: *logging
 
   clickhouse:
-    image: clickhouse/clickhouse-server:26.10.3.7
+    image: clickhouse/clickhouse-server:26.11.10.7
     <<: *hardening
     restart: unless-stopped
     user: "101:101"
@@ -783,7 +783,7 @@ services:
     logging: *logging
 
   valkey:
-    image: valkey/valkey:9.1.3-alpine
+    image: valkey/valkey:9.2.0-alpine
     <<: *hardening
     restart: unless-stopped
     # uid 999 / gid 1000 = valkey user of the image: no root step, no setpriv.
@@ -818,7 +818,7 @@ services:
     logging: *logging
 
   seaweedfs:
-    image: chrislusf/seaweedfs:4.53
+    image: chrislusf/seaweedfs:4.56
     <<: *hardening
     restart: unless-stopped
     # uid/gid 1000 = seaweed user of the image: the image entrypoint skips its root step.
@@ -934,7 +934,7 @@ services:
   # (the image writes /root/.ollama).
   ollama-vps:
     profiles: [vps]
-    image: ollama/ollama:0.40.14
+    image: ollama/ollama:0.40.21
     <<: *hardening
     restart: unless-stopped
     environment:
@@ -958,7 +958,7 @@ services:
 
   ollama-vps-pull:
     profiles: [vps]
-    image: ollama/ollama:0.40.14
+    image: ollama/ollama:0.40.21
     <<: *hardening
     restart: "no"
     entrypoint: ["ollama", "pull", "${OLLAMA_VPS_MODEL:-qwen3:4b}"]

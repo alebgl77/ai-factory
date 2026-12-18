@@ -98,8 +98,10 @@ start_database() {
     -e "POSTGRES_PASSWORD=$password" -e "POSTGRES_USER=$user" -e POSTGRES_DB=postgres \
     -e "PGDATA=$data" "$image" >/dev/null
   created_containers+=("$name")
+  # The entrypoint starts a socket-only server during initdb, then stops it.
+  # Only the final server accepts TCP inside this isolated container.
   for attempt in {1..45}; do
-    if "${docker_cmd[@]}" exec "$name" pg_isready -q -U "$user" -d postgres; then
+    if "${docker_cmd[@]}" exec "$name" pg_isready -q -h 127.0.0.1 -p 5432 -U "$user" -d postgres; then
       return 0
     fi
     sleep 1
