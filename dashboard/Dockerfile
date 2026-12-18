@@ -12,7 +12,7 @@ ARG THREE_VERSION=0.186.1
 ARG THREE_INTEGRITY=sha512-blFeqb49wRCSGUGj7gtpfnSGHy2lwDk94RhUmS1c/hTby70kvChbWpkJ4Pm1390LqzzvTmzgXKHPEafJwCb8jA==
 
 # Base images pinned by digest (multi-arch index); the tags stay for Dependabot, which updates both.
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS vendor
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS vendor
 ARG THREE_VERSION
 ARG THREE_INTEGRITY
 ARG DASHBOARD_THREE_SOURCE=vendored
@@ -58,6 +58,7 @@ COPY assets/factory-portfolio.js /build/site/assets/factory-portfolio.js
 COPY assets/factory-assist.js /build/site/assets/factory-assist.js
 COPY assets/factory-ideas.js /build/site/assets/factory-ideas.js
 COPY assets/factory-dashboard.css assets/factory-visuals.js assets/factory-console.js /build/site/assets/
+COPY assets/demo-identity.css /build/site/assets/
 RUN set -eu; \
     if [ "$DASHBOARD_THREE_SOURCE" = "vendored" ]; then \
       sed -i \
@@ -73,7 +74,7 @@ RUN set -eu; \
 
 # This unprivileged nginx image uses UID 101 and includes Alpine fixes for CVE-2026-107891
 # (musl and musl-utils) and CVE-2026-85091 (zlib).
-FROM nginx/nginx-unprivileged:1.31.9-alpine-slim@sha256:75e85a09b0f25bd46d49a9fd85589ffa70b0459c8ed5ee0dc6596fd642e1f829
+FROM nginx/nginx-unprivileged:1.31.10-alpine-slim@sha256:9e566993fed30927f10e31dfceb22912b5390f1d8b475f7a804ae38d9fdeb69c
 # Apply the fixed zlib, OpenSSL and BusyBox packages while retaining the unprivileged runtime.
 USER root
 RUN apk add --no-cache --upgrade 'zlib=1.4-r0' 'libssl3>=3.5.9-r1' 'libcrypto3>=3.5.9-r1' \

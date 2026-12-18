@@ -285,6 +285,20 @@ if grep -q '"three": "/vendor/three/build/three.module.js"' "$WORK/index.html" \
 else
   ko "dashboard served with vendored Three.js (no CDN)"
 fi
+# A unique user agent identifies the request even when its query has been removed.
+probe="factory-log-check-$$-$RANDOM"
+log_check=0
+if [ "$(ecurl "$FACTORY_HOST" "/index.html?case=private-$$" -A "$probe" -o /dev/null -w '%{http_code}')" = "200" ]; then
+  for _ in {1..5}; do
+    entry="$("${DC[@]}" logs --no-color --since 1m dashboard 2>/dev/null | grep -F "\"ua\":\"$probe\"")"
+    if [ -n "$entry" ]; then
+      if [[ "$entry" == *'"uri":"/index.html"'* && "$entry" != *"private-$$"* ]]; then log_check=1; fi
+      break
+    fi
+    sleep 1
+  done
+fi
+if [ "$log_check" = 1 ]; then ok "dashboard access log omits query parameters"; else ko "dashboard access log omits query parameters"; fi
 csp="$(grep -i '^content-security-policy:' "$WORK/index.headers" | tr -d '\r')"
 if [ -n "$csp" ] && ! grep -qi 'jsdelivr' <<<"$csp" && grep -qi '^x-frame-options: DENY' "$WORK/index.headers"; then
   ok "security headers (CSP without CDN, X-Frame-Options)"

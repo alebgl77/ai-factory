@@ -92,6 +92,8 @@ Avant la publication du bundle correspondant, qualifiez le commit source exact q
 
 Sur l’Ingress cible, vérifiez le refus d’accès anonyme à l’API, une authentification réelle et le refus de lecture et d’écriture inter-BU avec des comptes synthétiques. Qualifiez la politique TLS, la gestion des adresses clientes, les limites de requêtes et les sélecteurs réseau. Vérifiez que le contrôleur approuvé atteint le Service et qu’un Pod non autorisé est refusé. Utilisez les valeurs `telemetry` et des règles de sortie propres à chaque service externe. L’API omet la télémétrie des sources indisponibles et le profil privé utilise le mode de données réelles. Vérifiez pour chaque source active les identifiants, la confiance HTTPS, le chemin réseau et l’état opérationnel.
 
+Si vous renseignez `telemetry.litellmURL`, donnez à `telemetry.costFX` la même valeur que `FACTORY_COST_FX` sur la passerelle externe (euros par unité, valeur par défaut `1.0`). L’API applique ainsi le même taux que Prometheus lorsqu’elle utilise les journaux de dépenses. Par exemple, indiquez `costFX: 0.92` si 100 unités coûtent 92 €.
+
 Si une source de télémétrie de l’API utilise une CA privée, renseignez `telemetry.caBundle.existingSecret` et placez le bundle PEM complet sous `ca-bundle.crt`, avec les racines publiques nécessaires aux autres sources. Redémarrez le Pod après rotation. Le moteur Portfolio facultatif attend `https://litellm:<port>`, un certificat valable pour le nom de Service `litellm` et un Secret opérateur référencé par `api.portfolioRunner.existingSecret`.
 
 ### Activer l’Observatoire privé

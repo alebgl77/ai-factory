@@ -114,7 +114,7 @@ def build_server(engine: Workbench, profile: WorkProfile) -> MCPServer:
     def workbench_list_cases(limit: Annotated[int, Field(strict=True, ge=1, le=50)] = 20) -> dict[str, Any]:
         """List a bounded set of case summaries. Use workbench_get_case to read one dossier."""
         with _tool_errors():
-            cases = engine.cases(agent, limit=limit)
+            cases = engine.cases(agent, limit=limit, existing_only=True)
         fields = ("id", "title", "kind", "status", "revision", "priority")
         return {"cases": [{field: case[field] for field in fields} for case in cases]}
 
@@ -122,7 +122,7 @@ def build_server(engine: Workbench, profile: WorkProfile) -> MCPServer:
     def workbench_get_case(case_id: Annotated[str, Field(pattern=CASE_ID_PATTERN)]) -> dict[str, Any]:
         """Read the selected dossier, exact revision, evidence and any recorded decision."""
         with _tool_errors():
-            return engine.get_case(case_id, agent)
+            return engine.get_case(case_id, agent, existing_only=True)
 
     @server.tool(annotations=PROPOSAL)
     def workbench_prepare_review(proposal: ReviewInput) -> dict[str, Any]:

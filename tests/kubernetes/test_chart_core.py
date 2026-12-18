@@ -90,6 +90,14 @@ def test_observatory_is_private_and_opt_in(chart):
     assert result.returncode != 0 and "demo cannot use private runtime settings" in result.stderr
 
 
+@pytest.mark.parametrize("rate", [0, -0.5, "invalid"])
+def test_gateway_conversion_requires_a_positive_number(chart, tmp_path, rate):
+    values = tmp_path / "rate.yaml"
+    values.write_text(yaml.safe_dump({"telemetry": {"costFX": rate}}), encoding="utf-8")
+    result = helm("template", "factory", chart, "-f", HERE / "private-values.yaml", "-f", values, check=False)
+    assert result.returncode != 0 and "costFX" in result.stderr
+
+
 @pytest.mark.parametrize("group", ["realm:ops", "realm"])
 def test_observatory_group_must_match_the_complete_role_map_group(chart, tmp_path, group):
     values = tmp_path / "groups.yaml"
@@ -109,6 +117,7 @@ def test_private_runner_mounts_only_key_references(chart, tmp_path: Path):
         "api": {"assistEnabled": True, "portfolioRunner": {"existingSecret": "runner"}},
         "telemetry": {
             "litellmURL": "https://litellm:4000",
+            "costFX": 0.92,
             "litellmAdminKeySHA256": "a" * 64,
             "litellmCredentials": {"existingSecret": "gateway-telemetry", "key": "telemetry-key"},
             "caBundle": {"existingSecret": "private-model-ca"},
@@ -123,6 +132,7 @@ def test_private_runner_mounts_only_key_references(chart, tmp_path: Path):
     volumes = {volume["name"]: volume for volume in pod["volumes"]}
     assert env["FACTORY_ASSIST_ENABLED"] == "on"
     assert env["LITELLM_URL"] == "https://litellm:4000"
+    assert env["FACTORY_COST_FX"] == "0.92"
     assert "LITELLM_MASTER_KEY" not in env and "LITELLM_INFERENCE_KEY" not in env
     assert env["LITELLM_ADMIN_KEY_SHA256"] == "a" * 64
     scoped = next(entry for entry in api["env"] if entry["name"] == "LITELLM_TELEMETRY_KEY")

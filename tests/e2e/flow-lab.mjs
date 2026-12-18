@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const files = new Map([
+  ['/assets/demo-identity.css', 'text/css'],
   ['/flow-lab.html', 'text/html'], ['/flow-lab.css', 'text/css'],
   ['/flow-lab.js', 'application/javascript'], ['/flow-sim.js', 'application/javascript'],
 ]);
@@ -24,7 +25,8 @@ try {
       const pathname = new URL(route.request().url()).pathname;
       const type = files.get(pathname);
       if (!type) return route.fulfill({ status: 404 });
-      const body = await readFile(new URL('../../dashboard/docs' + pathname, import.meta.url));
+      const base = pathname.startsWith('/assets/') ? '../../dashboard' : '../../dashboard/docs';
+      const body = await readFile(new URL(base + pathname, import.meta.url));
       return route.fulfill({ contentType: type + '; charset=utf-8', body });
     });
     return page;
@@ -79,7 +81,8 @@ try {
   assert.equal(await page.locator('#history-list li').count(), 3);
   assert.deepEqual(await comparisonCells(page, 'Coût pour 1 000 demandes livrées'), ['N/D', 'N/D', 'N/D']);
   assert.deepEqual(errors, []);
-  assert.ok(requests.length >= 4);
+  assert.ok(requests.some(request => new URL(request).pathname === '/assets/demo-identity.css'));
+  assert.ok(requests.length >= 5);
   assert.ok(requests.every(request => new URL(request).origin === origin && files.has(new URL(request).pathname)));
 
   const mobile = await labPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -139,6 +142,15 @@ try {
   await picker.selectOption('0');
   assert.equal(await page.locator('#replay').isEnabled(), true);
   assert.doesNotMatch(await page.locator('#comparison').textContent(), /no longer/);
+  // A persistent local GPU outage on the restricted route must not loop back to the same GPU.
+  await page.locator('#classification').selectOption('3');
+  await page.locator('#fault').selectOption('gpu');
+  await page.locator('#requests').fill('100');
+  await page.locator('#scenario-form .run').click();
+  assert.equal(await page.locator('#outcome').getAttribute('data-outcome'), 'failed');
+  assert.match(await page.locator('#warnings').textContent(), /fallback points to the failed model/);
+  assert.equal(await page.locator('#metric-list div').filter({ hasText: 'Model attempts' }).locator('dd').textContent(), '100');
+  assert.match(await page.locator('#model-split').textContent(), /0 remote · 100 failed requests/);
   assert.equal(await page.evaluate(async () => {
     try { await fetch('./flow-lab.js'); return true; } catch { return false; }
   }), false);
