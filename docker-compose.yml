@@ -496,7 +496,7 @@ services:
     logging: *logging
 
   alloy:
-    image: grafana/alloy:v1.22.0
+    image: grafana/alloy:v1.22.1
     <<: *hardening
     restart: unless-stopped
     user: "473:473"
@@ -1056,7 +1056,7 @@ services:
   # profiling metrics, and the hardening could not be tested without a GPU here.
   dcgm-exporter:
     profiles: [local-gpu]
-    image: nvidia/dcgm-exporter:4.9.0
+    image: nvidia/dcgm-exporter:4.10.0
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
