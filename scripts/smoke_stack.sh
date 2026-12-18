@@ -23,7 +23,7 @@
 # edge (OpenAPI page: per-answer nonce, pinned Swagger UI with Subresource Integrity); forged
 # identity headers get no identity; security alert rules loaded and audit chain verified; Grafana
 # session cookie "Secure" exactly when served over HTTPS; LLM guardrails (a crafted prompt
-# injection is flagged or blocked and counted, PII is redacted before the cloud target, gateway
+# injection is flagged or blocked and counted, PII is redacted before cloud and VPS targets, gateway
 # logs never contain prompt text); container hardening of every service of the project
 # (no-new-privileges, capabilities dropped, read-only root filesystem, non-root user, PID limit,
 # Docker socket mounted by the allowlisting proxy only, which refuses write calls).
@@ -566,16 +566,22 @@ else
 fi
 if [ "$(cfg litellm FACTORY_PII_REDACTION true)" = "true" ]; then
   mock_failure cloud 0
+  # The router may still hold the cloud deployment in cooldown after the outage forced above,
+  # and then the VPS fallback of chat-default serves the call. Both targets leave the local GPU,
+  # so the redacted text must reach one of them and neither may ever receive a raw address.
   read -r m0 e0 <<<"$(mock_privacy cloud)"
+  read -r n0 _ <<<"$(mock_privacy vps)"
   b0="$(guard_metric pii_email redacted)"
   st="$(llm_text chat-default "${META/C1/C2}" "Forward the fictional ticket to camille.laurent@example.com today.")"
   read -r m1 e1 <<<"$(mock_privacy cloud)"
-  read -r _ v1 <<<"$(mock_privacy vps)"
+  read -r n1 v1 <<<"$(mock_privacy vps)"
   b1="$(guard_metric pii_email redacted)"
-  if [ "$st" = "200" ] && [ "$m1" -gt "$m0" ] && [ "$e1" = "0" ] && [ "$v1" = "0" ] && [ "$b1" -gt "$b0" ] 2>/dev/null; then
-    ok "guardrail: PII redacted before the cloud target (placeholders $m0 -> $m1; raw e-mails ever received by cloud/VPS: $e1/$v1)"
+  delivered=0
+  if [[ "$m0 $m1 $n0 $n1" =~ ^[0-9]+\ [0-9]+\ [0-9]+\ [0-9]+$ ]] && (( m1 + n1 > m0 + n0 )); then delivered=1; fi
+  if [ "$st" = "200" ] && [ "$delivered" = 1 ] && [ "$e1" = "0" ] && [ "$v1" = "0" ] && [ "$b1" -gt "$b0" ] 2>/dev/null; then
+    ok "guardrail: PII redacted before the cloud target (placeholders cloud $m0 -> $m1, VPS fallback $n0 -> $n1; raw e-mails ever received by cloud/VPS: $e1/$v1)"
   else
-    ko "guardrail: PII redacted before the cloud target" "HTTP $st, placeholders $m0 -> $m1, raw e-mails cloud $e0 -> $e1 vps $v1, metric $b0 -> $b1"
+    ko "guardrail: PII redacted before the cloud target" "HTTP $st, placeholders cloud $m0 -> $m1 VPS $n0 -> $n1, raw e-mails cloud $e0 -> $e1 vps $v1, metric $b0 -> $b1"
   fi
 else
   ok "guardrail PII redaction check skipped (FACTORY_PII_REDACTION=false)"
