@@ -4504,7 +4504,7 @@ function renderDrawerInfo(sn) {
   $('dTitle').textContent = r.name;
   $('dDate').textContent = longDate(sn.date);
   const b = st.booking, e = b && Store.emp(b.employeeId);
-  let detail = '';
+  let detail;
   const what = b && (r.type === 'room' ? b.note || b.project : b.project);
   if (st.state === 'busy') detail = `${esc(e?.name)} · ${fmt(b.start)}–${fmt(b.end)}${what ? ' · ' + esc(what) : ''}`;
   else if (st.state === 'soon' || st.state === 'later') detail = `Prochaine réservation : ${esc(e?.name)} à ${fmt(b.start)}${what ? ' · ' + esc(what) : ''}`;

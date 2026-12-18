@@ -51,7 +51,7 @@ start_o2p() {
     --read-only --cap-drop ALL --security-opt no-new-privileges:true --env-file "$WORK/o2p.env" \
     "${OAUTH2_PROXY_IMAGE:-$1}" >/dev/null
   for _ in $(seq 1 30); do
-    docker logs "$P-o2p" 2>&1 | grep -q "OAuthProxy configured" && return 0
+    grep -q "OAuthProxy configured" <<<"$(docker logs "$P-o2p" 2>&1)" && return 0
     sleep 1
   done
   docker logs "$P-o2p" >&2

@@ -309,11 +309,11 @@ fi
 hdr() { grep -i "^$1:" "$WORK/index.headers" | head -n1 | cut -d: -f2- | tr -d '\r' | sed 's/^ *//'; }
 sec_problems=""
 if [ "$FACTORY_SCHEME" = "https" ]; then
-  hdr Strict-Transport-Security | grep -q 'max-age=[1-9]' || sec_problems="$sec_problems no-HSTS-over-https"
+  grep -q 'max-age=[1-9]' <<<"$(hdr Strict-Transport-Security)" || sec_problems="$sec_problems no-HSTS-over-https"
 else
   [ -z "$(hdr Strict-Transport-Security)" ] || sec_problems="$sec_problems HSTS-over-http"
 fi
-hdr Permissions-Policy | grep -q 'camera=()' || sec_problems="$sec_problems Permissions-Policy"
+grep -q 'camera=()' <<<"$(hdr Permissions-Policy)" || sec_problems="$sec_problems Permissions-Policy"
 [ "$(hdr Cross-Origin-Opener-Policy)" = "same-origin" ] || sec_problems="$sec_problems COOP"
 [ "$(hdr Cross-Origin-Resource-Policy)" = "same-origin" ] || sec_problems="$sec_problems CORP"
 [ "$(hdr X-Content-Type-Options)" = "nosniff" ] || sec_problems="$sec_problems nosniff"
@@ -408,7 +408,7 @@ else
   ko "api /api/v1/health" "$(head -c 200 "$WORK/health.json")"
 fi
 if [ "$(ecurl "$FACTORY_HOST" /metrics -o /dev/null -w '%{http_code}')" != "200" ] \
-   || ! ecurl "$FACTORY_HOST" /metrics | grep -q '^factory_'; then
+   || ! grep -q '^factory_' <<<"$(ecurl "$FACTORY_HOST" /metrics)"; then
   ok "API /metrics not exposed through the edge"
 else
   ko "API /metrics not exposed through the edge"

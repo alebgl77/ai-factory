@@ -101,10 +101,12 @@ def make_tileable(img: Image.Image, horizontal_only: bool = False, band: float =
     """
     img = img.convert("RGB")
     w, h = img.size
-    mask_x = Image.new("L", (w, 1)); mask_x.putdata(_edge_ramp(w, band))
+    mask_x = Image.new("L", (w, 1))
+    mask_x.putdata(_edge_ramp(w, band))
     out = Image.composite(ImageChops.offset(img, w // 2, 0), img, mask_x.resize((w, h)))
     if not horizontal_only:
-        mask_y = Image.new("L", (1, h)); mask_y.putdata(_edge_ramp(h, band))
+        mask_y = Image.new("L", (1, h))
+        mask_y.putdata(_edge_ramp(h, band))
         out = Image.composite(ImageChops.offset(out, 0, h // 2), out, mask_y.resize((w, h)))
     return out
 

@@ -1,0 +1,13 @@
+{
+  "name": "ai-factory-lint-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CI-only ESLint and its plugins (job lint), locked with integrity hashes. Never shipped.",
+  "license": "MIT",
+  "dependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-html": "8.2.1",
+    "globals": "17.15.0"
+  }
+}

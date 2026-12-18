@@ -130,10 +130,10 @@ for project in "$release" outside; do
 done
 kc wait --for=condition=Ready pod/producer-outside --timeout=15s
 for _ in {1..5}; do
-  if kc logs pod/producer-outside | grep -Fq "$marker"; then break; fi
+  if grep -Fq "$marker" <<<"$(kc logs pod/producer-outside)"; then break; fi
   sleep 1
 done
-if ! kc logs pod/producer-outside | grep -Fq "$marker"; then
+if ! grep -Fq "$marker" <<<"$(kc logs pod/producer-outside)"; then
   echo 'The excluded producer emitted no canary lines' >&2
   exit 1
 fi
