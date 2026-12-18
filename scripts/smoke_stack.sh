@@ -734,6 +734,7 @@ for spec in "nnp|no-new-privileges on every container" \
   res="$(hardening "${spec%%|*}")"
   if [[ "$res" == OK* ]]; then ok "${spec#*|} (${res#OK } containers)"; else ko "${spec#*|}" "$res"; fi
 done
+# shellcheck disable=SC2016  # the single-quoted script is expanded by bash inside the alloy container
 proxy="$("${DC[@]}" exec -T alloy bash -c 'req(){ exec 3<>/dev/tcp/docker-socket-proxy/2375 && printf "%s %s HTTP/1.0\r\nHost: docker\r\nContent-Length: 0\r\n\r\n" "$1" "$2" >&3 && head -n1 <&3 | cut -d" " -f2; exec 3>&-; }; echo "$(req GET /v1.43/containers/json) $(req POST /v1.43/containers/create) $(req GET /v1.43/images/json)"' 2>/dev/null)"
 if [ "$proxy" = "200 405 403" ]; then
   ok "Docker API proxy: Alloy can list containers, cannot create one or list images (200 405 403)"
