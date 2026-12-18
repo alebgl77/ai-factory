@@ -103,6 +103,20 @@ def test_routing_deterministic_tie_and_invalid_input() -> None:
     assert select_route(policy, rows).model_id == select_route(policy, reversed(rows)).model_id == "a"
 
 
+@pytest.mark.parametrize("p95_ms,success_rate", [(250, 0.97), (120, 0.65)])
+def test_routing_keeps_each_hard_gate_on_equal_sample_sizes(p95_ms, success_rate) -> None:
+    policy = RoutePolicy("C3", frozenset({"eu"}), 0.02, 200, 0.90)
+    routes = [ModelRoute("local", "local", "eu", 0.001, 100, 0.98)]
+    costly = RouteObservation("local", 8, 0.006, 120, 0.97)
+    ineligible = RouteObservation("local", 8, 0.005, p95_ms, success_rate)
+    for pair in ((costly, ineligible), (ineligible, costly)):
+        assert select_route(policy, routes, pair).reason == "no_eligible_model"
+    larger = RouteObservation("local", 9, 0.006, 120, 0.97)
+    assert select_route(policy, routes, [ineligible, larger]).model_id == "local"
+    invalid = RouteObservation("local", float("nan"), 0.006, 120, 0.97)
+    assert select_route(policy, routes, [invalid, ineligible]).model_id is None
+
+
 def test_odoo_requests_only_search_read_with_order_and_cursor() -> None:
     requests: list[httpx.Request] = []
     earlier = PartnerCursor("2026-11-01 13:00:00", 3)

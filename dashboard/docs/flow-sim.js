@@ -195,6 +195,12 @@
           latencyMs += 75;
           step.event = 'unavailable';
           warnings.add(step.event);
+          // A simulated outage lasts for the whole batch. A route back to
+          // this same node cannot recover it and must not count as failover.
+          if (backup?.edge.to === current.id) {
+            warnings.add('fallback_unavailable');
+            backup = null;
+          }
           if (backup) {
             const pending = backup;
             backup = null;

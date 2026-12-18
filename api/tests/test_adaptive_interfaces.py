@@ -224,6 +224,11 @@ def test_live_mcp_stdio_skill_discovery_and_proposal_only_tools(tmp_path):
             profile = await client.call_tool("workbench_get_profile")
             assert profile.structured_content["workspace"] == "governance-a"
             assert profile.structured_content["profile"]["id"] == "governance"
+            queue = await client.call_tool("workbench_list_cases", {"limit": 1})
+            assert not queue.is_error and queue.structured_content == {"cases": []}
+            missing = await client.call_tool("workbench_get_case", {"case_id": "a" * 32})
+            assert missing.is_error
+            assert not database.exists()
             proposal = _proposal("mcp-governance-1")
             invalid = await client.call_tool("workbench_prepare_review",
                                              {"proposal": {**proposal, "role": "untrusted-value"}})
