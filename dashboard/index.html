@@ -5237,21 +5237,24 @@ function renderSceneStatus(status) {
   loading.classList.toggle('error', status === 'unavailable');
   loading.querySelector('p').textContent = status === 'unavailable'
     ? ui('The 3D scene is unavailable. You can still browse the spaces and use the dashboard.', 'La scène 3D est indisponible. Vous pouvez consulter les espaces et utiliser le tableau de bord.')
-    : ui('Loading the 3D scene…', 'Chargement de la scène 3D…');
-  $('fallbackSpaces').hidden = status !== 'unavailable';
+    : status === 'slow'
+      ? ui('The 3D view is taking longer to load. You can already use the dashboard.',
+        'La vue 3D tarde à charger. Le tableau de bord est déjà utilisable.')
+      : ui('Loading the 3D scene…', 'Chargement de la scène 3D…');
+  const fallback = $('fallbackSpaces');
+  const returnFocus = status === 'ready' && document.activeElement === fallback;
+  fallback.hidden = status !== 'unavailable' && status !== 'slow';
+  if (returnFocus) $('view3d').focus({ preventScroll: true });
 }
 
 async function startScene() {
-  let deadline;
+  // A slow download is still usable. Offer the list while the original imports finish.
+  const slowNotice = setTimeout(() => renderSceneStatus('slow'), 8000);
   try {
-    const modules = Promise.all([
+    [THREE, { OrbitControls }, { CSS2DRenderer, CSS2DObject }] = await Promise.all([
       import('three'),
       import('three/addons/controls/OrbitControls.js'),
       import('three/addons/renderers/CSS2DRenderer.js'),
-    ]);
-    [THREE, { OrbitControls }, { CSS2DRenderer, CSS2DObject }] = await Promise.race([
-      modules,
-      new Promise((_, reject) => { deadline = setTimeout(() => reject(new Error('Three.js load timed out')), 15000); }),
     ]);
     tmpV = new THREE.Vector3(); tmpV2 = new THREE.Vector2();
     RACK_HOT = new THREE.Color('#f87171');
@@ -5289,7 +5292,7 @@ async function startScene() {
     renderSceneStatus('unavailable');
     console.warn('3D scene unavailable:', err.message);
   } finally {
-    clearTimeout(deadline);
+    clearTimeout(slowNotice);
   }
 }
 
