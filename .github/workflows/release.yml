@@ -18,6 +18,16 @@ name: release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "New release tag (e.g. v1.3.0)"
+        required: true
+        type: string
+      commit:
+        description: "Full commit SHA of the tested default branch tip"
+        required: true
+        type: string
 
 permissions: {}
 
@@ -50,14 +60,31 @@ jobs:
           persist-credentials: false
       - id: check
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+          REQUESTED_TAG: ${{ inputs.tag }}
+          REQUESTED_COMMIT: ${{ inputs.commit }}
           OWNER: ${{ github.repository_owner }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::$TAG is not a semantic version tag (v1.2.3 or v1.2.3-rc.1)"
+            echo "::error::Expected a semantic version tag (v1.2.3 or v1.2.3-rc.1)"
             exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            if [[ "$REQUESTED_COMMIT" != "$GITHUB_SHA" || "$REQUESTED_TAG" != "$TAG" ]]; then
+              echo "::error::Dispatch must match the selected commit and tag"
+              exit 1
+            fi
+            if [[ "$GITHUB_REF_TYPE" == branch ]]; then
+              if [[ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" || "$GITHUB_ACTOR" != "$OWNER" || "$GITHUB_TRIGGERING_ACTOR" != "$OWNER" ]]; then
+                echo "::error::Only the owner can start a release from the default branch"
+                exit 1
+              fi
+            elif [[ "$GITHUB_ACTOR" != 'github-actions[bot]' ]]; then
+              echo "::error::Manual releases must start on the default branch"
+              exit 1
+            fi
           fi
           if ! release_sha=$(git rev-parse --verify "$GITHUB_SHA^{commit}"); then
             echo "::error::$TAG does not point to a commit"
@@ -91,7 +118,45 @@ jobs:
             echo "prerelease=$prerelease"
           } >> "$GITHUB_OUTPUT"
 
+  # The first run stops here. Only the tag run may build, sign or publish.
+  create-tag:
+    name: Tag the tested commit
+    needs: preflight
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create a new tag without moving an existing one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          test "$tip" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+
+  # A tag created by GITHUB_TOKEN does not fire a push workflow. Dispatch
+  # explicitly on the tag so the Sigstore identity is the same as for git push.
+  dispatch:
+    name: Start the signed release on the new tag
+    needs: create-tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch this workflow on the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/dispatches" \
+            -f ref="$TAG" -f "inputs[tag]=$TAG" -f "inputs[commit]=$GITHUB_SHA"
+
   images:
+    if: github.ref_type == 'tag'
     name: Image ${{ matrix.image }}
     needs: preflight
     runs-on: ubuntu-latest
