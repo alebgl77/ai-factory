@@ -4,6 +4,7 @@
 // THREE_VENDOR_DIR=/path/to/three/package serves Three.js locally instead of the CDN (offline CI).
 // E2E_VISUAL_DIR=/path/to/output saves Observatory screenshots using the fictional sample.
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 // ESM imports ignore NODE_PATH: fall back to require() so a global Playwright install also works
 let chromium;
 try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = createRequire(import.meta.url)('playwright')); }
@@ -671,7 +672,7 @@ if (!process.env.E2E_BASE_URL) {
     localStorage.setItem('aiFactoryRef.v2', JSON.stringify({ v: 2, bookings: [], meta: { autoDemo: true } }));
     localStorage.setItem('aiFactoryRef.v2.backup', 'legacy-booking-private');
   });
-  await scoped.goto('http://factory.test/?lang=fr', { waitUntil: 'commit' });
+  await scoped.goto('http://factory.test/?lang=fr&replay=erp', { waitUntil: 'commit' });
   await scoped.waitForFunction(() => window.__appReady && window.__twin?.source === 'api', null, { timeout: 30000 });
   await sceneReady(scoped);
   await scoped.clock.fastForward(1500);
@@ -680,6 +681,8 @@ if (!process.env.E2E_BASE_URL) {
     await scoped.evaluate(() => localStorage.getItem('aiFactoryRef.v2') === null && localStorage.getItem('aiFactoryRef.v2.backup') === null));
   check('protected boot stays live without the public shortcuts or artwork', await scoped.evaluate(() => window.__twin.S.live) &&
     !(await scoped.locator('#demoEntry').isVisible()) && (await scoped.locator('#demoEntryArt').count()) === 0);
+  check('a replay link cannot open a simulated ERP decision on the authenticated dashboard',
+    !(await scoped.locator('#demoReplay').isVisible()) && !(await scoped.locator('#erpReplay').isVisible()));
   check('protected schedules offer neither demo reset nor local leave toggles',
     !(await scoped.locator('#resetBtn').isVisible()) && await scoped.locator('#teamPanel [data-flag]').count() === 0);
   await scoped.evaluate(() => { window.__twin.renderer.render = () => {}; });
@@ -1459,6 +1462,8 @@ if (!process.env.E2E_BASE_URL) {
         await demo.goto(pagesRoot + (isMobile ? '?lang=en' : '?lang=fr'), { waitUntil: 'commit' });
         const entry = demo.locator('#demoEntry');
         const projects = demo.locator('#demoProjects');
+        const replay = demo.locator('#demoReplay');
+        const dialog = demo.locator('dialog#erpReplay[open]');
         const roadmapLink = demo.locator('#demoRoadmap');
         await projects.waitFor();
         const artwork = await demo.locator('#demoEntryArt').evaluate(async img => {
@@ -1471,7 +1476,9 @@ if (!process.env.E2E_BASE_URL) {
           return Boolean(hero.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING) &&
             hero.getBoundingClientRect().bottom <= controls.getBoundingClientRect().top;
         });
-        await projects.focus();
+        await replay.focus();
+        await demo.keyboard.press('Tab');
+        check(`${mode}: the first shortcut leads to Projects by keyboard`, await projects.evaluate(el => el === document.activeElement));
         await demo.keyboard.press('Tab');
         const focusFollows = await demo.locator('#demoDecision').evaluate(link => document.activeElement === link);
         const entryLanguage = isMobile ? 'en' : 'fr';
@@ -1488,11 +1495,11 @@ if (!process.env.E2E_BASE_URL) {
           busy: Object.values(window.__twin.snap.res).some(resource => resource.state === 'busy'),
           overflow: document.documentElement.scrollWidth > innerWidth,
         }));
-        const targetsInView = await entry.locator('.btn').evaluateAll(buttons => buttons.length === 3 && buttons.every(button => {
+        const targetsInView = await entry.locator('.btn').evaluateAll(buttons => buttons.length === 4 && buttons.every(button => {
           const rect = button.getBoundingClientRect();
           return rect.height >= 44 && rect.top >= 0 && rect.bottom <= innerHeight;
         }));
-        check(`${mode}: public landing has a populated Monday at 10:00 and three visible 44px shortcuts`,
+        check(`${mode}: public landing has a populated Monday at 10:00 and four visible 44px shortcuts`,
           sample.day === '2026-11-09' && sample.time === 600 && !sample.live && sample.busy && !sample.overflow && targetsInView,
           JSON.stringify(sample));
         const phaseLabels = isMobile ? ['Identity & testing', 'Skills & ERP', 'Cost & browser agents']
@@ -1524,6 +1531,49 @@ if (!process.env.E2E_BASE_URL) {
           const compactVisible = resized && fits(before) && fits(after) && after.top >= -1 && after.bottom <= after.innerHeight + 1;
           check('the 320px mobile homepage roadmap fits horizontally and scrolls into view', compactVisible,
             compactVisible ? '' : JSON.stringify({ resized, before, after }));
+        }
+        // Exercise the same entry before the held Three.js module resolves, with WebGL disabled
+        // and with a working scene. The compact test deliberately stays at 320px here.
+        await replay.press('Enter');
+        await dialog.waitFor();
+        check(`${mode}: the replay starts on a late correction and keeps focus inside the dialog`,
+          await dialog.evaluate(el => el.contains(document.activeElement)) &&
+          await dialog.locator('[data-replay-trace="after_commit_submit"]').isVisible());
+        const digest = await demo.evaluate(() => {
+          const { sha256, ...payload } = window.FactoryERPReplay;
+          return { sha256, json: JSON.stringify(payload) };
+        });
+        check(`${mode}: the displayed replay digest matches the complete SDK fixture`,
+          createHash('sha256').update(digest.json).digest('hex') === digest.sha256 &&
+          (await dialog.locator('#replayDigest').textContent()).includes(digest.sha256));
+        for (const [time, traces] of [
+          ['after', [['after_commit_submit', 1], ['after_commit_sync', 1]]],
+          ['before', [['workbench', 1], ['same_key_control', 1], ['fresh_key_control', 2]]],
+        ]) {
+          await dialog.locator(`[data-replay-time="${time}"]`).press('Enter');
+          const rendered = new Set();
+          for (const [key, count] of traces) {
+            await dialog.locator(`[data-replay-trace="${key}"]`).press('Enter');
+            const result = dialog.locator('#replayResult');
+            rendered.add(await result.innerText());
+            const amount = (await result.locator('#replayAmount').textContent()).replace(/\D/g, '');
+            check(`${mode}: ${key} reports the persisted draft count and unit amount without overflow`,
+              (await result.locator('#replayDrafts').textContent()).trim() === String(count) &&
+              amount === (time === 'before' ? '1299' : '1289') &&
+              await dialog.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().width <= innerWidth &&
+                document.documentElement.scrollWidth <= innerWidth));
+          }
+          check(`${mode}: ${time} distinguishes recovery paths even when counts agree`, rendered.size === traces.length);
+        }
+        if (visualDir && (isMobile || mode === 'same-origin')) {
+          await demo.screenshot({ path: path.join(visualDir, `ai-factory-replay-${isMobile ? 'compact' : 'wide'}.png`), animations: 'disabled' });
+        }
+        await demo.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+        check(`${mode}: closing replay restores the launcher and preserves the locale`,
+          await replay.evaluate(el => el === document.activeElement) &&
+          !new URL(demo.url()).searchParams.has('replay') && new URL(demo.url()).searchParams.get('lang') === entryLanguage);
+        if (isMobile) {
           await demo.setViewportSize({ width: 390, height: 844 });
           await demo.evaluate(() => window.scrollTo(0, 0));
           await projects.tap();
@@ -1660,6 +1710,12 @@ if (!process.env.E2E_BASE_URL) {
             return false;
           }
         }));
+        await demo.goto(pagesRoot + `?lang=${targetLocale}&replay=erp`, { waitUntil: 'commit' });
+        await dialog.waitFor();
+        await dialog.locator('#replayClose').click();
+        await dialog.waitFor({ state: 'hidden' });
+        check(`${mode}: a direct ERP link opens offline and can return to the floor`,
+          !new URL(demo.url()).searchParams.has('replay') && await replay.isVisible());
         check(`${mode}: public shortcuts need no API and raise no JavaScript error`,
           !requests.some(url => new URL(url).pathname.includes('/api/')) && failures.length === 0, failures.join(' | '));
       } finally {

@@ -8,7 +8,7 @@ Open **Projects and tasks** on the 3D floor. Follow an assignment, see what bloc
 
 **[Open the 3D demo](https://alebgl77.github.io/ai-factory/?lang=en)** · [Install](#local-quick-start-no-key-at-all) · [Architecture](docs/ARCHITECTURE.md) · [Technologies](#technologies) · [Documentation](docs/README.md)
 
-**[The ERP timed out. Should your agent retry?](https://alebgl77.github.io/ai-factory/docs/agent-approval.html)** Make three decisions in about 90 seconds, then [reproduce the result with the SDK](docs/ERP_BENCHMARK.md). See why changing the reference creates a second draft in the example ERP.
+**[The ERP timed out. Should your agent retry?](https://alebgl77.github.io/ai-factory/docs/agent-approval.html)** Make three decisions in about 90 seconds. [Replay five outcomes in 3D](https://alebgl77.github.io/ai-factory/?lang=en&replay=erp) and [reproduce them with the SDK](docs/ERP_BENCHMARK.md). A new reference creates a second draft in the test ERP.
 
 <a href="https://alebgl77.github.io/ai-factory/docs/agent-approval.html"><img src="dashboard/docs/identity/cover.jpg" width="1280" alt="AI Factory. The ERP timed out. Should you retry? Three decisions, one draft order."></a>
 

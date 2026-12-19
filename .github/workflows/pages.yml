@@ -47,6 +47,9 @@ jobs:
           cp dashboard/assets/factory-dashboard.css dashboard/assets/factory-visuals.js dashboard/assets/factory-console.js _site/assets/
           cp dashboard/assets/demo-identity.css _site/assets/
           cp dashboard/assets/portfolio-handoff.css _site/assets/
+          cp dashboard/assets/erp-replay-data.js _site/assets/
+          cp dashboard/assets/erp-replay.js _site/assets/
+          cp dashboard/assets/erp-replay.css _site/assets/
           cp -R dashboard/exercise _site/exercise
           cp -R dashboard/companion _site/companion
           cp -R dashboard/docs _site/docs

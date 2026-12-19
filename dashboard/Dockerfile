@@ -60,6 +60,9 @@ COPY assets/factory-ideas.js /build/site/assets/factory-ideas.js
 COPY assets/factory-dashboard.css assets/factory-visuals.js assets/factory-console.js /build/site/assets/
 COPY assets/demo-identity.css /build/site/assets/
 COPY assets/portfolio-handoff.css /build/site/assets/
+COPY assets/erp-replay-data.js /build/site/assets/
+COPY assets/erp-replay.js /build/site/assets/
+COPY assets/erp-replay.css /build/site/assets/
 RUN set -eu; \
     if [ "$DASHBOARD_THREE_SOURCE" = "vendored" ]; then \
       sed -i \

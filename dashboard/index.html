@@ -22,6 +22,8 @@
 <script defer src="assets/factory-activity.js"></script>
 <script defer src="assets/factory-demo-decision.js"></script>
 <script defer src="assets/factory-portfolio.js"></script>
+<script defer src="assets/erp-replay-data.js"></script>
+<script defer src="assets/erp-replay.js"></script>
 <script defer src="assets/factory-assist.js"></script>
 <script defer src="assets/factory-ideas.js"></script>
 <script defer src="assets/factory-console.js"></script>
@@ -32,6 +34,7 @@
 <link rel="stylesheet" href="assets/demo-identity.css">
 <link rel="stylesheet" href="assets/factory-dashboard.css">
 <link rel="stylesheet" href="assets/portfolio-handoff.css">
+<link rel="stylesheet" href="assets/erp-replay.css">
 <script type="importmap">
 {
   "imports": {
@@ -55,7 +58,8 @@
         <p class="demo-entry-copy" id="demoEntryCopy">Explorez les projets, les décisions et les flux d’une organisation fictive.</p>
       </div>
       <nav class="demo-entry-actions" id="demoEntryActions" aria-label="Parcours de la démo">
-        <button type="button" class="btn primary" id="demoProjects">Projets et tâches</button>
+        <button type="button" class="btn primary" id="demoReplay" aria-haspopup="dialog">Rejouer la panne ERP</button>
+        <button type="button" class="btn ghost" id="demoProjects">Projets et tâches</button>
         <a class="btn ghost" id="demoDecision" href="./companion/index.html?lang=fr">Compagnon de décision</a>
         <a class="btn ghost" id="demoFlows" href="./docs/flow-lab.html?lang=fr">Laboratoire de flux</a>
       </nav>
@@ -1681,6 +1685,20 @@ function setView(kind, instant = false) {
   const pose = viewPose(kind); flyTo(pose.p, pose.t, instant ? 0 : 900);
   $('view3d').setAttribute('aria-pressed', String(kind === '3d'));
   $('viewTop').setAttribute('aria-pressed', String(kind === 'top'));
+}
+let replayPanel, replayPose;
+function locateReplay(id) {
+  if (!renderer || !VIS[id] || $('loading').dataset.scene !== 'ready' || POV.active || POV.anim || faceView || encounter.follow) return;
+  if (!replayPose) replayPose = { p: camera.position.clone(), t: controls.target.clone() };
+  focusResource(id);
+}
+function restoreReplay() {
+  if (replayPose && renderer) {
+    // When Three loaded inside the dialog, fit the initial view to the full floor.
+    if (replayPose.initial) setView(S.view, true);
+    else flyTo(replayPose.p, replayPose.t, 0);
+  }
+  replayPose = null;
 }
 function focusResource(id) {
   const v = VIS[id]; if (!v) return;
@@ -4085,6 +4103,7 @@ function setLanguage(lang) {
   $('demoEntryActions').setAttribute('aria-label', ui('Demo paths', 'Parcours de la démo'));
   $('demoTechLabel').textContent = ui('Technologies on GitHub', 'Technologies sur GitHub');
   $('demoTech').href = `https://github.com/alebgl77/ai-factory/blob/main/${lang === 'en' ? 'README.md' : 'README.fr.md'}#technologies`;
+  $('demoReplay').textContent = ui('Replay ERP timeout', 'Rejouer la panne ERP');
   $('demoProjects').textContent = ui('Projects and tasks', 'Projets et tâches');
   $('demoDecision').textContent = ui('Decision Companion', 'Compagnon de décision');
   $('demoDecision').href = language === 'en' ? './companion/index.html?lang=en' : './companion/index.html?lang=fr';
@@ -5250,6 +5269,8 @@ async function startScene() {
     document.querySelector('.view-ctrl').hidden = false;
     $('legend').hidden = false;
     renderSceneStatus('ready');
+    replayPanel?.aim();
+    if (replayPose) replayPose.initial = true;
     renderEncounterGate();
     scheduleSceneFrame();
     if (!window.FactoryVisuals) return;
@@ -5336,6 +5357,15 @@ async function boot() {
     $('demoEntry').hidden = false;
     const artwork = $('demoEntryArtwork');
     artwork.after(artwork.content.cloneNode(true));
+    if (window.FactoryReplayPanel && window.HTMLDialogElement?.prototype.showModal) {
+      replayPanel = window.FactoryReplayPanel.mount({
+        launcher: $('demoReplay'), language: () => language, locate: locateReplay, restore: restoreReplay,
+      });
+    } else {
+      $('demoReplay').addEventListener('click', () => {
+        location.href = language === 'fr' ? './docs/validation-agent.html' : './docs/agent-approval.html';
+      });
+    }
   }
   window.onStoreHealth(Store.ok);
   if (Store.recovered) toast(ui('Browser data could not be read. The demo was reloaded and a backup was kept (aiFactoryRef.v2.backup).',

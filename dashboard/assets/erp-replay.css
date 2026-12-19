@@ -1,0 +1,104 @@
+/* SPDX-License-Identifier: MIT */
+/* Keep the scene visible next to the read-only record. Native dialog owns focus. */
+@media (max-width: 860px) {
+  #demoEntryActions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+  #demoEntryActions .btn { min-width:0; white-space:normal; overflow-wrap:anywhere; padding:5px 4px }
+}
+body:has(#erpReplay[open]) {
+  --replay-width:min(470px, 46vw);
+  overflow:hidden;
+}
+body:has(#erpReplay[open]) #app > :not(#stage),
+body:has(#erpReplay[open]) #stage > :not(#canvasHost, #loading),
+body:has(#erpReplay[open]) #fallbackSpaces { visibility:hidden }
+body:has(#erpReplay[open]) #stage {
+  position:fixed;
+  inset:12px calc(var(--replay-width) + 24px) 12px 12px;
+}
+#erpReplay {
+  position:fixed;
+  inset:12px 12px 12px auto;
+  width:var(--replay-width);
+  height:calc(100dvh - 24px);
+  max-width:none;
+  max-height:none;
+  overflow:auto;
+  overscroll-behavior:contain;
+  margin:0;
+  padding:0;
+  border:1px solid var(--border-strong);
+  border-radius:var(--r);
+  background:var(--panel);
+  color:var(--text);
+  box-shadow:var(--shadow);
+  font:400 15px/1.48 var(--factory-face);
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+  scroll-padding-top:72px;
+}
+#erpReplay::backdrop { background:rgba(18,25,21,.05) }
+#erpReplay header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  position:sticky;
+  inset-block-start:0;
+  z-index:1;
+  background:var(--factory-night);
+  color:var(--factory-lime);
+  padding:8px 14px 8px 20px;
+  font-size:14px;
+  font-weight:650;
+}
+#erpReplay button, #erpReplay summary, #erpReplay a {
+  min-height:44px;
+  cursor:pointer;
+  font:600 14px/1.3 var(--factory-face);
+  color:inherit;
+  white-space:normal;
+}
+#erpReplay button {
+  background:transparent;
+  padding:8px 11px;
+  border:1px solid var(--border-strong);
+  border-radius:var(--r-sm);
+}
+#erpReplay #replayClose { color:var(--factory-text); border-color:#86958a }
+#erpReplay button:hover { border-color:currentColor }
+#erpReplay button[aria-pressed="true"] { background:var(--factory-lime); border-color:#9bb651; color:var(--factory-night) }
+#erpReplay :is(button, summary, a):focus-visible { outline:3px solid var(--accent); outline-offset:2px }
+#erpReplay #replayClose:focus-visible { outline-color:var(--factory-lime) }
+#replayBody { padding:20px 20px max(24px,env(safe-area-inset-bottom)) }
+#replayTitle { margin:0; font-size:clamp(22px,2.1vw,28px); letter-spacing:-.03em; line-height:1.12 }
+#replayBody p { margin:8px 0 0; color:var(--muted) }
+#replayBody fieldset { display:flex; flex-wrap:wrap; gap:6px; min-width:0; padding:0; border:none; margin:18px 0 0 }
+#replayBody legend { padding:0; font-weight:650; margin-bottom:6px }
+#replayBody fieldset button { flex:1 1 92px; min-width:0 }
+#replayResult { margin-top:20px; border-top:3px solid var(--free-text); padding-top:12px }
+#replayResult[data-state="attention"] { border-color:var(--soon-text) }
+#replayResult dl { display:grid; grid-template-columns:.86fr 1.24fr 1fr; gap:8px; margin:0 }
+#replayResult dt, #replayResult small { font-size:13px; color:var(--muted) }
+#replayResult dd { margin:0; font-size:clamp(17px,1.55vw,22px); font-weight:700; letter-spacing:-.025em }
+#replayResult h3 { margin:12px 0 0; font-size:18px; line-height:1.2 }
+#replayResult small { display:block; margin-top:10px; font-weight:600 }
+#replayBody details { border-top:1px solid var(--border); margin-top:16px; padding-top:6px; font-size:14px }
+#replayBody summary { padding:12px 0 }
+#replayBody a { display:flex; align-items:center; text-underline-offset:3px }
+#replayBody pre, #replayBody code { display:block; font-size:13px; white-space:pre-wrap; overflow-wrap:anywhere }
+#replayBody pre { background:var(--panel-2); padding:10px; margin:8px 0; border-radius:6px }
+@media (max-width: 760px) {
+  body:has(#erpReplay[open]) #stage { inset:6px 6px 77dvh }
+  #erpReplay { inset:auto 0 0; width:100%; height:76dvh; border-radius:var(--r) var(--r) 0 0; font-size:14px }
+  #erpReplay header { padding:5px 12px }
+  #replayBody { padding:14px 12px max(16px,env(safe-area-inset-bottom)) }
+  #replayBody fieldset { margin-top:12px }
+  #replayBody fieldset button { padding:6px; flex-basis:86px; font-size:13px }
+  #replayResult dt { font-size:12px }
+}
+@media (max-height: 480px) and (max-width: 760px) {
+  #erpReplay { height:100dvh; border-radius:0 }
+}
+@media (forced-colors:active) {
+  #erpReplay button[aria-pressed="true"] { outline:2px solid Highlight; outline-offset:-4px }
+}
