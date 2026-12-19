@@ -557,9 +557,8 @@
   function render(view, language, esc) {
     const h = helpers(language, esc), { t, l, num, due, select, button } = h;
     const { data, filters, source, status } = view;
-    const title = t('Portfolio and tasks', 'Portefeuille et tâches');
-    const header = `<header class="portfolio-hero"><div><span class="portfolio-kicker">${t('Delivery operations', 'Pilotage des opérations')}</span>
-      <h3>${title}</h3><p>${t('Connect each objective to the projects, people and agents delivering it.', 'Reliez chaque objectif aux projets, aux personnes et aux agents qui le réalisent.')}</p></div>
+    const title = t('Team workload', 'Travail de l’équipe');
+    const header = `<header class="portfolio-hero"><div><h3>${title}</h3><p>${t('Connect each objective to the projects, people and agents delivering it.', 'Reliez chaque objectif aux projets, aux personnes et aux agents qui le réalisent.')}</p></div>
       <span class="portfolio-badge">${source === 'demo' ? t('Fictional demo', 'Démo fictive') : source === 'api' ? t('Protected workspace', 'Espace protégé') : t('Unavailable', 'Indisponible')}</span></header>`;
     const top = `<section class="portfolio" data-portfolio-state="${status}"${status === 'loading' || view.pending ? ' aria-busy="true"' : ''}>${header}`;
     if (!data) {

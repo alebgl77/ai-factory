@@ -154,8 +154,11 @@
   .obs-rates input, .obs-tools select, .obs-head select { font-size: 1rem; }
   .obs-tools select { flex-basis: 100%; }
 }
+/* Reserve a full row for the case ID and translated status on narrow screens. */
+@media (max-width: 28rem) {
+  .obs-mobile { flex-direction: column; }
+  #obs-picker { flex: none; width: 100%; padding-inline: .5rem .125rem; letter-spacing: -.01em; }
+}
 @media (max-width: 380px) {
   .obs-metrics > div:last-child strong { font-size: 1.18rem; }
-  .obs-mobile { flex-wrap: wrap; }
-  #obs-picker { flex: 1 1 100%; }
 }

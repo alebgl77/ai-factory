@@ -73,9 +73,11 @@
 .toc ol { list-style: none; margin: 0; padding: 0; counter-reset: toc; }
 .toc li { counter-increment: toc; }
 .toc a {
-  display: flex;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: .625rem;
   align-items: baseline;
+  overflow-wrap: break-word;
   padding: .625rem .5rem;
   min-height: 44px;
   border-bottom: 1px solid var(--factory-line);
@@ -84,7 +86,12 @@
   font-weight: 600;
   font-size: .9rem;
 }
-.toc a::before { content: counter(toc, decimal-leading-zero); color: var(--factory-green); font: .75rem var(--factory-mono); }
+.toc a::before {
+  content: counter(toc, decimal-leading-zero);
+  white-space: nowrap;
+  color: var(--factory-green);
+  font: .75rem var(--factory-mono);
+}
 .toc a:hover, .toc a[aria-current] { background: var(--factory-soft); }
 .toc a[aria-current] { box-shadow: inset 3px 0 var(--factory-green); text-decoration: underline; }
 
@@ -224,6 +231,6 @@ details > :not(summary) { margin-inline: .5rem; }
   .rules div { gap: .25rem; }
   .search { padding: .75rem; }
 }
-@media (max-width: 22rem) {
+@media (max-width: 24rem) {
   .toc ol { grid-template-columns: minmax(0, 1fr); }
 }

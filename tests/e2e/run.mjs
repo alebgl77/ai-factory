@@ -78,6 +78,35 @@ check('registry use cases loaded', T.uc >= 6, `${T.uc} use cases`);
 check('17 spaces labelled in 3D (incl. Skills Lab, R&D, Agent Ops)', T.tags === 17, `${T.tags} tags`);
 for (const id of ['S1', 'X1', 'X2', 'X3', 'O1', 'O2']) check(`3D space ${id} present`, await page.$(`.tag[data-res="${id}"]`));
 
+// The page can fit perfectly while the projected controls cover each other.
+if (!process.env.E2E_BASE_URL) {
+  for (const [width, height] of [[1280, 800], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    const map = await page.evaluate(async () => {
+      await document.fonts.ready;
+      // Let the stage resize and CSS2D project the second frame.
+      for (let frame = 0; frame < 3; frame++) await new Promise(resolve => requestAnimationFrame(resolve));
+      const layer = document.querySelector('.labels');
+      const nodes = [...document.querySelectorAll('.labels .zone,.labels .tag,#viewToolbar,#legend')];
+      const shown = nodes.filter(el => el.getClientRects().length && getComputedStyle(el).visibility === 'visible');
+      const name = el => el.id || el.dataset.res || el.textContent;
+      const overlaps = [];
+      for (const [i, first] of shown.entries()) {
+        const a = first.getBoundingClientRect();
+        for (const second of shown.slice(i + 1)) {
+          const b = second.getBoundingClientRect();
+          if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+            overlaps.push(name(first) + '/' + name(second));
+        }
+      }
+      return { overlaps, controls: shown.filter(el => el.matches('button.zone')).length,
+        resources: shown.filter(el => el.matches('.tag')).length, width: layer.clientWidth };
+    });
+    check(width + 'px: map shortcuts, resource labels and controls stay distinct',
+      map.controls === 2 && map.resources >= 9 && map.overlaps.length === 0, JSON.stringify(map));
+  }
+}
+
 await page.click('#tabFactory');
 await page.waitForTimeout(200);
 check('Usine tab lists 11 console sections', (await page.$$('#factoryPanel [data-csec]')).length === 11);
