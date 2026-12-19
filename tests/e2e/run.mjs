@@ -576,17 +576,25 @@ if (!process.env.E2E_BASE_URL) {
   check('a stale approval submits the displayed revision once and refreshes the review',
     assessmentCalls.length === 1 && assessmentCalls[0].expected_review_revision === reviewTarget.review_revision &&
     await approve.getAttribute('data-review-revision') === nextReviewRevision);
+  // Exercise response ordering independently of the snapshot request's 5s abort timer.
+  await mock.clock.pauseAt(new Date(await mock.evaluate(() => Date.now() + 2000)));
   let releaseFrench;
   holdFrench = new Promise(resolve => { releaseFrench = resolve; });
-  const frenchRequest = mock.waitForRequest(/\/api\/v1\/snapshot\?lang=fr$/);
-  await mock.selectOption('#languageSelect', 'fr');
-  await frenchRequest;
-  const latestEnglish = mock.waitForResponse(/\/api\/v1\/snapshot\?lang=en$/);
-  await mock.selectOption('#languageSelect', 'en');
-  await latestEnglish;
-  const staleFrench = mock.waitForResponse(/\/api\/v1\/snapshot\?lang=fr$/);
-  releaseFrench();
-  await (await staleFrench).finished();
+  try {
+    const frenchRequest = mock.waitForRequest(/\/api\/v1\/snapshot\?lang=fr$/);
+    await mock.selectOption('#languageSelect', 'fr');
+    const pendingFrench = await frenchRequest;
+    const latestEnglish = mock.waitForResponse(/\/api\/v1\/snapshot\?lang=en$/);
+    await mock.selectOption('#languageSelect', 'en');
+    await (await latestEnglish).finished();
+    const staleFrench = mock.waitForResponse(response => response.request() === pendingFrench);
+    releaseFrench();
+    await (await staleFrench).finished();
+  } finally {
+    releaseFrench();
+    holdFrench = null;
+    await mock.clock.resume();
+  }
   check('slow FR response cannot replace the newer EN selection',
     await mock.locator('html').getAttribute('lang') === 'en' && (await mock.locator('#cBody').textContent()).includes(`${englishName} (API)`));
   await mock.evaluate(() => window.__twin.openConsole('placement'));
