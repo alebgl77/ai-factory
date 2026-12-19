@@ -1451,9 +1451,9 @@ if (!process.env.E2E_BASE_URL) {
         if (!rel || rel === 'index.html') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: staticHtml });
         if (rel === 'companion/index.html') return route.fulfill({ contentType: 'text/html; charset=utf-8',
           body: fs.readFileSync(path.join(root, 'dashboard', rel), 'utf8').replace('<html ', '<html data-static-demo="1" ') });
-        if (mode === 'import-failure' && rel === 'vendor/three/build/three.module.js') {
+        if (mode !== 'webgl-failure' && rel === 'vendor/three/build/three.module.js') {
           await holdModule;
-          return route.abort();
+          if (mode === 'import-failure') return route.abort();
         }
         const file = rel.startsWith('vendor/three/') ? path.join(vendor, rel.slice('vendor/three/'.length)) : path.join(root, 'dashboard', rel);
         return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
@@ -1534,8 +1534,21 @@ if (!process.env.E2E_BASE_URL) {
         }
         // Exercise the same entry before the held Three.js module resolves, with WebGL disabled
         // and with a working scene. The compact test deliberately stays at 320px here.
+        if (mode === 'same-origin') {
+          await demo.locator('#loading[data-scene="slow"]').waitFor({ timeout: 20000 });
+          check('a slow import offers the spaces list while the floor keeps loading',
+            await demo.locator('#fallbackSpaces').isVisible());
+        }
         await replay.press('Enter');
         await dialog.waitFor();
+        if (mode === 'same-origin') {
+          releaseModule();
+          await sceneReady(demo);
+          check('a late module renders behind the same replay without a reload or focus change',
+            await demo.locator('#canvasHost canvas').isVisible() &&
+            await demo.locator('#fallbackSpaces').isHidden() &&
+            await dialog.evaluate(el => el.contains(document.activeElement)));
+        }
         check(`${mode}: the replay starts on a late correction and keeps focus inside the dialog`,
           await dialog.evaluate(el => el.contains(document.activeElement)) &&
           await dialog.locator('[data-replay-trace="after_commit_submit"]').isVisible());
@@ -1594,7 +1607,7 @@ if (!process.env.E2E_BASE_URL) {
           await projects.tap();
           await demo.locator('.portfolio[data-portfolio-state="demo"]').waitFor();
           check('mobile project shortcut opens the portfolio while the Three.js request is held',
-            await demo.locator('#loading').getAttribute('data-scene') === 'loading',
+            ['loading', 'slow'].includes(await demo.locator('#loading').getAttribute('data-scene')),
             `${await demo.evaluate(() => Math.round(performance.now()))} ms from navigation to the portfolio on the test machine`);
           releaseModule();
         } else {
