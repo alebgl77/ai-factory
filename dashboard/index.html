@@ -4969,6 +4969,9 @@ function bindUI() {
   $('cClose').innerHTML = icon('x');
   $('cClose').addEventListener('click', closeConsole);
   $('cTabs').addEventListener('click', e => { const b = e.target.closest('[data-csec]'); if (b) { selectConsole(b.dataset.csec); renderConsole(); $('cBody').scrollTop = 0; } });
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => { if (consoleKey) revealConsoleTab(); }).observe($('cTabs'));
+  }
   $('cTabs').addEventListener('keydown', e => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.stopPropagation(); e.preventDefault();

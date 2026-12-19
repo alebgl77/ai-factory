@@ -718,7 +718,10 @@
         in_progress: t('The assignee can submit the work and evidence.', 'Le responsable peut soumettre le travail et ses preuves.'),
         blocked: t('Resolve the blocker before resuming.', 'Lever le blocage avant de reprendre.'),
         review: t('A separate architect reviews the technical evidence.', 'Un architecte distinct examine les preuves techniques.'),
-        workbench: t('Handoff recorded. An authorized reviewer decides in the Workbench Companion.', 'Relais consigné. Une personne habilitée décide dans le Compagnon Workbench.'),
+        workbench: source === 'demo'
+          ? t('This simulation ends at handoff. Companion opens a separate example. Its decision will not update this task.',
+            'La simulation s’arrête au relais. Le Compagnon ouvre un autre exemple. Sa décision ne modifiera pas cette tâche.')
+          : t('Handoff recorded. An authorized reviewer decides in the Workbench Companion.', 'Relais consigné. Une personne habilitée décide dans le Compagnon Workbench.'),
         done: t('The task is closed.', 'La tâche est clôturée.'),
         cancelled: t('The task was cancelled.', 'La tâche a été annulée.'),
       })[task.status];
@@ -767,7 +770,9 @@
         ${guided ? `<a class="mini" href="./companion/index.html?lang=${fr(language) ? 'fr' : 'en'}&amp;demo_case=${demoDecision.id}&amp;demo_revision=${demoDecision.revision}">
           ${t('Open the simulated decision', 'Ouvrir la décision simulée')}</a>` : ''}
         ${task.status === 'workbench' && handoffEnabled(data, source === 'demo') ? `<a class="mini" href="./companion/index.html?lang=${language === 'fr' ? 'fr' : 'en'}" target="_blank" rel="noopener noreferrer">
-          ${t('Open Companion', 'Ouvrir Companion')}</a>` : ''}</div></article>`;
+          ${source === 'demo'
+            ? t('See a separate example in Companion', 'Voir un autre exemple dans le Compagnon')
+            : t('Open Companion', 'Ouvrir Companion')}</a>` : ''}</div></article>`;
   }
 
   window.FactoryPortfolio = Object.freeze({ parse, demo, commands, delegationOptions, leadUnits, role, applyDemo, render, mutation });

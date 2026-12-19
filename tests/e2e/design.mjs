@@ -92,7 +92,7 @@ async function check(page, url, lang, width) {
   for (const href of links) assert.ok(fileFor(href), `${label}: missing destination ${href}`);
   if (!floor) assert.ok(links.some(href => {
     const target = new URL(href);
-    return fileFor(href) === path.join(root, 'index.html') && target.searchParams.get('lang') === lang;
+    return target.pathname === new URL('index.html', base).pathname && target.searchParams.get('lang') === lang;
   }), label + ': missing language-preserving route back to the floor');
 
   await page.keyboard.press('Tab');
@@ -137,10 +137,27 @@ async function check(page, url, lang, width) {
       const active = el.getBoundingClientRect(), container = el.parentElement.getBoundingClientRect();
       return active.left >= container.left - 1 && active.right <= container.right + 1;
     }), label + ': active console tab is clipped');
+    if (width === 1280) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForFunction(() => {
+        const tab = document.querySelector('#cTabs [aria-selected="true"]');
+        const box = tab.parentElement.getBoundingClientRect(), selected = tab.getBoundingClientRect();
+        return selected.left >= box.left - 1 && selected.right <= box.right + 1;
+      }, null, { timeout: 3000 });
+      await page.setViewportSize({ width, height: 844 });
+    }
     await page.keyboard.press('Escape');
   } else if (url.startsWith('companion/')) {
     await page.locator('#observatory-tab').click();
     await page.locator('#obs-case').waitFor();
+    const held = page.locator('.obs-list [data-case-id="DEMO-103"]');
+    const pending = lang === 'fr' ? 'Rapprochement requis' : 'Reconciliation required';
+    assert.ok((await held.textContent()).includes(pending), label + ': list hides the pending review');
+    const picker = page.locator('#obs-picker');
+    assert.ok((await picker.locator('option[value="DEMO-103"]').textContent()).includes(pending));
+    if (await picker.isVisible()) await picker.selectOption('DEMO-103');
+    else await held.click();
+    assert.equal(await page.locator('.obs-head .pill').textContent(), pending);
     await fits(page, label + ' observatory');
   }
   console.log(`PASS ${label} (${measured} opaque action pairs)`);
@@ -148,9 +165,9 @@ async function check(page, url, lang, width) {
 
 const browser = await chromium.launch();
 try {
-  for (const width of [390, 1280]) {
+  for (const width of [320, 390, 1280, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 844 }, reducedMotion: 'reduce',
-      hasTouch: width === 390, colorScheme: width === 390 ? 'light' : 'dark', serviceWorkers: 'block' });
+      hasTouch: width < 861, colorScheme: [390, 1440].includes(width) ? 'light' : 'dark', serviceWorkers: 'block' });
     await page.route('**/*', serve);
     for (const lang of ['fr', 'en']) for (const url of pages(lang)) await check(page, url, lang, width);
     await page.close();
