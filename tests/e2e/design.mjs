@@ -155,10 +155,24 @@ async function check(page, url, lang, width) {
     assert.ok((await held.textContent()).includes(pending), label + ': list hides the pending review');
     const picker = page.locator('#obs-picker');
     assert.ok((await picker.locator('option[value="DEMO-103"]').textContent()).includes(pending));
-    if (await picker.isVisible()) await picker.selectOption('DEMO-103');
-    else await held.click();
+    if (await picker.isVisible()) {
+      await picker.selectOption('DEMO-103');
+      const fitsStatus = await picker.evaluate(el => {
+        const style = getComputedStyle(el);
+        const context = document.createElement('canvas').getContext('2d');
+        context.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+        const space = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 20;
+        return context.measureText(el.selectedOptions[0].textContent).width <= space;
+      });
+      assert.ok(fitsStatus, label + ': review status is cut off by the picker');
+    } else await held.click();
     assert.equal(await page.locator('.obs-head .pill').textContent(), pending);
     await fits(page, label + ' observatory');
+  } else if (url.startsWith('docs/index')) {
+    assert.ok(await page.locator('.toc a').first().evaluate(el => getComputedStyle(el, '::before').whiteSpace === 'nowrap'),
+      label + ': guide numbers must stay together');
+  } else if (url.startsWith('exercise/')) {
+    assert.equal(await page.locator('.uc04-code').evaluate(el => el.getClientRects().length), 1, label + ': split use case ID');
   }
   console.log(`PASS ${label} (${measured} opaque action pairs)`);
 }

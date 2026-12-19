@@ -63,6 +63,7 @@
 }
 
 .uc04 h1, .uc04 h2, .uc04 h3, .uc04 p { margin: 0; }
+.uc04 .uc04-code { white-space: nowrap; }
 .uc04 h1 {
   font: 650 clamp(1.8rem, 4vw, 3.25rem)/1.1 var(--factory-face);
   letter-spacing: -.045em;

@@ -1057,8 +1057,8 @@ function statusVisual(r, { x, z, hw, hd, pinY, haloOp = 0.85, focus, px = x, pz 
   const el = document.createElement('div'); el.className = 'tag'; el.dataset.res = r.id;
   el.innerHTML = '<div class="tag-in"></div>';
   el.addEventListener('click', ev => { ev.stopPropagation(); selectResource(r.id, true); });
-  el.addEventListener('pointerenter', () => { S.hover = { kind: 'res', id: r.id }; el.classList.add('is-hover'); });
-  el.addEventListener('pointerleave', () => { if (S.hover?.id === r.id) S.hover = null; el.classList.remove('is-hover'); hideTooltip(); });
+  el.addEventListener('pointerenter', () => setSceneHover({ kind: 'res', id: r.id }));
+  el.addEventListener('pointerleave', () => { if (S.hover?.id === r.id) setSceneHover(null); hideTooltip(); });
   const label = new CSS2DObject(el); label.position.set(px, pinY + 0.62, pz); label.center.set(0.5, 1); scene.add(label);
   VIS[r.id] = { r, halo, haloMat, haloOp, pin, pinMat, pinY, label, el, target: new THREE.Color('#888'), avatars: [], phase: Math.random() * 6.28,
     focus: focus || new THREE.Vector3(x, 0, z), state: null, labelKey: '' };
@@ -1560,6 +1560,11 @@ function initScene() {
   buildPovAssets();
   applyTheme();
 
+  const invalidateLabels = () => { labelsDirty = true; };
+  controls.addEventListener('change', invalidateLabels);
+  labelSizes = new ResizeObserver(invalidateLabels);
+  for (const el of [$('viewToolbar'), $('legend'), ...ZONE_LABELS.map(zone => zone.element),
+    ...Object.values(VIS).map(v => v.el)]) labelSizes.observe(el);
   sceneResize = new ResizeObserver(resize); sceneResize.observe(host);
   resize();
   setView('3d', true);
@@ -1580,7 +1585,7 @@ function initScene() {
     e.preventDefault(); POV.walk = null;
     const st = -Math.sign(e.deltaY) * 0.45; povMove(-Math.sin(POV.yaw) * st, -Math.cos(POV.yaw) * st);
   }, { passive: false });
-  dom.addEventListener('pointerleave', () => { pointerInside = false; if (S.hover?.kind !== 'label') { S.hover = null; hideTooltip(); dom.style.cursor = ''; } });
+  dom.addEventListener('pointerleave', () => { pointerInside = false; if (S.hover?.kind !== 'label') { setSceneHover(null); hideTooltip(); dom.style.cursor = ''; } });
   dom.addEventListener('pointerdown', e => {
     down = { x: e.clientX, y: e.clientY }; hideTooltip();
     if (POV.active) { POV.touch = e.pointerType === 'touch'; POV.look = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: POV.yaw, pitch: POV.pitch }; dom.setPointerCapture?.(e.pointerId); }
@@ -1619,16 +1624,23 @@ function pickAt() {
   const hit = raycaster.intersectObjects(PICK, false)[0];
   return hit ? hit.object.userData : null;
 }
+function setSceneHover(next) {
+  const prev = S.hover;
+  if (prev?.kind === next?.kind && prev?.id === next?.id) return;
+  S.hover = next;
+  if (prev?.kind === 'res') VIS[prev.id]?.el.classList.remove('is-hover');
+  if (next?.kind === 'res') VIS[next.id]?.el.classList.add('is-hover');
+  // A free desk may gain priority without changing its label width.
+  if (prev?.kind === 'res' || next?.kind === 'res') labelsDirty = true;
+}
 function doHover() {
   pickDirty = false;
   if (!pointerInside || !lastPointer || POV.drag || POV.anim) return;
   if (POV.active && POV.look) return;
   const h = POV.active ? povRay() : pickAt();
   if (POV.active) { if (h) POV.cursor.visible = false; else povCursor(lastPointer); }
-  const prev = S.hover;
-  S.hover = h ? { kind: h.kind, id: h.id } : null;
+  setSceneHover(h ? { kind: h.kind, id: h.id } : null);
   if (!POV.active || h) renderer.domElement.style.cursor = h ? 'pointer' : '';
-  if (prev?.id !== S.hover?.id) for (const v of Object.values(VIS)) v.el.classList.toggle('is-hover', S.hover?.kind === 'res' && S.hover.id === v.r.id);
   if (h) showTooltip(h, lastPointer); else hideTooltip();
 }
 
@@ -1772,8 +1784,68 @@ function toggleFaceView() {
 }
 
 let viewShift = 0, viewShiftApplied = -1, viewShiftY = 0, viewShiftYApplied = -1;
+// CSS2D positions each label independently. Resolve collisions only after the
+// projection or a label's size changes. Idle frames do no layout reads.
+let labelSizes, labelsDirty = true;
+const mapOffsets = new WeakMap();
+function arrangeMapLabels() {
+  if (!labelsDirty) return;
+  labelsDirty = false;
+  const layer = labelRenderer.domElement;
+  const items = [...ZONE_LABELS.map(zone => zone.element), ...Object.values(VIS).map(v => v.el)];
+  if (layer.classList.contains('tiny') || layer.classList.contains('pov')) {
+    for (const el of items) {
+      el.style.removeProperty('translate');
+      el.classList.remove('map-occluded');
+      mapOffsets.delete(el);
+    }
+    return;
+  }
+
+  // Read before writing. Undo our offset to recover the current 3D anchor.
+  const bounds = layer.getBoundingClientRect();
+  const taken = [$('viewToolbar'), $('legend')].map(el => el.getBoundingClientRect()).filter(r => r.width);
+  const labels = items.map(el => {
+    const rect = el.getBoundingClientRect(), delta = mapOffsets.get(el);
+    const x = rect.left - (delta?.x ?? 0), y = rect.top - (delta?.y ?? 0);
+    const pinned = el.matches(':hover') && delta;
+    const priority = el.tagName === 'BUTTON' ? 0 : el.matches('.is-sel,.is-hover') ? 1 :
+      el.classList.contains('tag') ? 2 : 3;
+    return { el, x, y, w: rect.width, h: rect.height, priority, pinned };
+  }).sort((a, b) => a.priority - b.priority);
+  for (const { el, x, y, w, h, priority, pinned } of labels) {
+    if (!w || !h) continue;
+    const free = (left, top) => left >= bounds.left + 2 && top >= bounds.top + 2 &&
+      left + w <= bounds.right - 2 && top + h <= bounds.bottom - 2 &&
+      !taken.some(r => left < r.right + 3 && left + w > r.left - 3 && top < r.bottom + 3 && top + h > r.top - 3);
+    let dx = pinned?.x ?? 0, dy = pinned?.y ?? 0;
+    let placed = free(x + dx, y + dy);
+    // Keep room names at their anchors. Prefer the shortest move for controls
+    // and desks, without dragging off-screen resources back onto the map.
+    if (!placed && priority < 3 && !pinned) {
+      let best = priority === 0 ? 84 : 30;
+      for (const r of taken) {
+        for (const [a, b] of [[r.right + 4 - x, 0], [r.left - w - 4 - x, 0],
+          [0, r.bottom + 4 - y], [0, r.top - h - 4 - y]]) {
+          const distance = Math.abs(a) + Math.abs(b);
+          if (distance < best && free(x + a, y + b)) {
+            dx = a; dy = b; best = distance; placed = true;
+          }
+        }
+      }
+    }
+    // A selected resource and keyboard shortcuts always remain available.
+    const hide = !placed && priority > 1;
+    el.classList.toggle('map-occluded', hide);
+    el.style.translate = dx || dy ? dx + 'px ' + dy + 'px' : '';
+    mapOffsets.set(el, { x: dx, y: dy });
+    if (!hide) taken.push({ left: x + dx, top: y + dy, right: x + dx + w, bottom: y + dy + h });
+  }
+}
+
 function resize() {
   if (!renderer) return;
+  labelsDirty = true;
   const el = $('canvasHost'), w = Math.max(1, el.clientWidth), h = Math.max(1, el.clientHeight);
   renderer.setSize(w, h); labelRenderer.setSize(w, h);
   labelRenderer.domElement.classList.toggle('tiny', w < 600);
@@ -1790,6 +1862,7 @@ function applyViewShift() {
   if (Math.abs(target - viewShift) < 0.5) viewShift = target;
   if (Math.abs(vertical - viewShiftY) < 0.5) viewShiftY = vertical;
   if (Math.abs(viewShift - viewShiftApplied) < 0.25 && Math.abs(viewShiftY - viewShiftYApplied) < 0.25) return;
+  labelsDirty = true;
   viewShiftApplied = viewShift; viewShiftYApplied = viewShiftY;
   if (!viewShift && !viewShiftY) camera.clearViewOffset(); else camera.setViewOffset(w, h, viewShift, viewShiftY, w, h);
 }
@@ -1869,6 +1942,7 @@ function frame(now) {
   if (shadowDirty) renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
+  arrangeMapLabels();
 }
 
 /* ---------- Optional visual pack (docs/ASSETS.md, built by scripts/build_assets.py) ---------- */
@@ -2503,6 +2577,7 @@ function povApplyCamera() {
   camera.lookAt(povLook);
 }
 function applyViewLabels(kind) {
+  labelsDirty = true;
   for (const v of Object.values(VIS)) {
     v.home ||= { pos: v.label.position.clone(), center: v.label.center.clone() };
     const plan = v.planLabel && (kind === 'top' || v.front) ? v.planLabel : null;
@@ -2512,6 +2587,7 @@ function applyViewLabels(kind) {
   labelRenderer.domElement.classList.toggle('plan', kind === 'top');
 }
 function povShow(on) {
+  labelsDirty = true;
   $('povHud').hidden = !on;
   $('stage').classList.toggle('pov', on);
   labelRenderer.domElement.classList.toggle('pov', on);
@@ -2802,6 +2878,7 @@ function updateScene(sn, force = false) {
       v.el.firstChild.innerHTML = `<i class="dot"></i><b>${esc(r.short)}</b>${who ? `<span class="who">${esc(who)}</span>` : ''}${when ? `<span class="when">${esc(when)}</span>` : ''}`;
       v.el.title = `${r.name} — ${stateWord(r, st.state)}`;
     }
+    if (v.el.classList.contains('is-sel') !== (S.selected === r.id)) labelsDirty = true;
     v.el.classList.toggle('is-sel', S.selected === r.id);
   }
   for (const l of LOCKERS) {
@@ -5228,6 +5305,7 @@ function bindUI() {
 }
 
 function applyLabels() {
+  labelsDirty = true;
   const on = Prefs.p.labels;
   for (const v of Object.values(VIS)) v.label.visible = on;
   $('viewLabels').setAttribute('aria-pressed', String(on));
@@ -5296,6 +5374,7 @@ async function startScene() {
     labelRenderer.render(scene, camera);
     document.querySelector('.view-ctrl').hidden = false;
     $('legend').hidden = false;
+    arrangeMapLabels();
     renderSceneStatus('ready');
     replayPanel?.aim();
     if (replayPose) replayPose.initial = true;
@@ -5309,6 +5388,7 @@ async function startScene() {
     if ('requestIdleCallback' in window) requestIdleCallback(loadVisuals, { timeout: 1500 });
     else setTimeout(loadVisuals, 0);
   } catch (err) {
+    labelSizes?.disconnect();
     sceneResize?.disconnect();
     controls?.dispose(); renderer?.dispose();
     renderer = null; scene = null;

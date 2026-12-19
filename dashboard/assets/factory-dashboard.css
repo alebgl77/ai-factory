@@ -206,6 +206,7 @@ button svg{pointer-events:none}
 .tag-in span{font-weight:500;color:var(--muted)}
 .labels.compact .tag:not(.is-hover):not(.is-sel):not(:hover) .tag-in .who{display:none}
 .labels.compact .tag-in{padding:2px 8px 2px 6px}
+.labels.compact:not(.lens) .tag[data-res^="D"]:not(.is-hover):not(.is-sel):not(:hover) .when{display:none}
 .labels.tiny .zone{display:none}
 .labels.tiny .tag{pointer-events:none}
 .labels.tiny .tag .tag-in{padding:3px;gap:0}
@@ -883,7 +884,7 @@ button.portfolio-card:hover,.portfolio-task:hover{border-color:var(--portfolio-i
 .stage.pov .legend{display:none}
 .stage:has(.drawer.open) .pov-pad,.stage:has(.console.open) .pov-pad,.stage:has(.drawer.open) .pov-hint,.stage:has(.console.open) .pov-hint{display:none}
 .labels.pov .zone{display:none}
-.labels .tag.pov-far{visibility:hidden}
+.labels .tag.pov-far,.labels .map-occluded{visibility:hidden}
 @media (max-width:860px){.pov-bar{top:60px}.pov-hint{bottom:auto;top:102px;max-width:calc(100% - 24px)}}
 @media (max-width:600px){
   .pov-bar{top:100px}.pov-zone,.pov-exit{padding:5px 9px;font-size:12px}
