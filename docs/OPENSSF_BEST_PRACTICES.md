@@ -38,7 +38,7 @@ GitHub restricts access to individual alerts. The public [scan log](https://gith
 
 - [CODEOWNERS](../.github/CODEOWNERS) routes outside contributions to the maintainer. An independent approval still requires another eligible reviewer.
 - The [security workflow](../.github/workflows/security.yml) reads effective rules for `main` and checks 22 required contexts and their GitHub App IDs. This job reports drift. It cannot change settings, enforce new approvals or inspect bypasses.
-- Trivy's source scan can skip the raw Helm chart. The required repository job also renders demo and private test manifests with Helm, then [checks the Kubernetes reports](../scripts/check_chart_scan.py). Missing deployment results and HIGH or CRITICAL failures block that job. The private fixture uses test settings. A live deployment needs its own assessment.
+- Trivy's source scan can skip the raw Helm chart. The required repository job also renders demo and private test manifests with Helm, then [checks the Kubernetes reports](../scripts/check_chart_scan.py). Missing deployment results and HIGH or CRITICAL failures block that job. Both test profiles run in a dedicated namespace with container UIDs and GIDs above 10000. The private fixture permits local test images. Check their replacements against the deployment's approved registries and pin their digests before rollout. The registry advisory (KSV-0125) remains visible.
 
 ## Mandatory criteria: 43 IDs
 
@@ -84,7 +84,7 @@ GitHub restricts access to individual alerts. The public [scan log](https://gith
 | `delivery_unsigned` | E | Build-time downloads use HTTPS only and a SHA-256 digest committed in the repository ([Kubernetes tools](../.github/scripts/install_kubernetes_tools.sh), [Syft](../.github/scripts/install_syft.sh)). Base images are pinned by digest. Python installs use `--require-hashes`. The three.js tarball is checked against a pinned SRI hash ([dashboard Dockerfile](../dashboard/Dockerfile)). No checksum is fetched over the network. |
 | `vulnerabilities_fixed_60_days` | O | The signed v1.2.1 images predate the fixes listed under `release_notes_vulns`. Verify the scope of each medium or higher finding and compare its first public disclosure date with the date of the release containing the fix. The [criterion](https://www.bestpractices.dev/en/criteria/0?details=true) requires a published fix within 60 days for each applicable finding. |
 | `no_leaked_credentials` | E | Gitleaks and GitHub secret scanning reported no secrets on 2026-12-19. Push protection is enabled. Recheck before applying. |
-| `static_analysis` | E | CodeQL `security-extended` covers Actions, JavaScript/TypeScript and Python on every push, every pull request and weekly. It passed on `d172f57` and on the v1.2.1 tag commit `92ef4fe` ([run 46026363225](https://github.com/alebgl77/ai-factory/actions/runs/46026363225)). zizmor checks the workflows. |
+| `static_analysis` | E | CodeQL `security-extended` covers Actions, JavaScript/TypeScript and Python on pushes to `main`, pull requests targeting `main` and a weekly schedule. It passed on `d172f57` and on the v1.2.1 tag commit `92ef4fe` ([run 46026363225](https://github.com/alebgl77/ai-factory/actions/runs/46026363225)). zizmor checks the workflows. |
 | `static_analysis_fixed` | O | No CodeQL or Trivy alert is open on `main`. Review closed alerts in Security › Code scanning for confirmed medium+ exploitable findings and their fix dates. Scanner suppression or an upstream exception is not proof of a fix. |
 | `dynamic_analysis_fixed` | O | Fuzzing passes on `d172f57` and `92ef4fe` with no open crash. State whether the 1.2.1 peer-address fix came from dynamic analysis, and give its severity and dates. |
 
@@ -102,7 +102,7 @@ SHOULD answers need a justification if unmet; SUGGESTED items are optional for p
 | SUGGESTED: `floss_license_osi`, `repo_distributed`, `version_semver`, `version_tags` | MIT, Git and versioned tags provide evidence. |
 | SUGGESTED: `build_common_tools`, `test_continuous_integration`, `tests_documented_added` | Docker/setuptools, CI and the contribution test policy provide evidence. |
 | SUGGESTED: `test_most`, `warnings_strict` | No whole-project branch-coverage figure is established. `warnings_strict` is not claimed: CI fails on any finding, but Ruff runs a minimal rule set and ESLint its recommended rules. |
-| SUGGESTED: `static_analysis_common_vulnerabilities`, `static_analysis_often` | CodeQL uses `security-extended` on pushes/PRs, plus a weekly schedule. |
+| SUGGESTED: `static_analysis_common_vulnerabilities`, `static_analysis_often` | CodeQL uses `security-extended` on pushes and pull requests targeting `main`, plus a weekly schedule. |
 | SUGGESTED: `dynamic_analysis` | Atheris fuzzing ([targets and commands](../tests/fuzz/README.md), [workflow](../.github/workflows/fuzzing.yml)) passed on `d172f57` and on the v1.2.1 tag commit ([run 46026363292](https://github.com/alebgl77/ai-factory/actions/runs/46026363292)). |
 | SUGGESTED: `dynamic_analysis_unsafe` | N/A candidate for project-owned Python/JavaScript/shell code; confirm no project-produced memory-unsafe code is in scope. |
 | SUGGESTED: `dynamic_analysis_enable_assertions` | Pytest and browser tests contain assertions; the fuzz targets check invariants with assertions. |

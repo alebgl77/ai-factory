@@ -3,6 +3,9 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: {{ include "ai-factory.fullname" . }}
+  {{- if ne .Release.Namespace "default" }}
+  namespace: {{ .Release.Namespace | quote }}
+  {{- end }}
   labels:
     {{- include "ai-factory.labels" . | nindent 4 }}
   {{- with .Values.ingress.annotations }}

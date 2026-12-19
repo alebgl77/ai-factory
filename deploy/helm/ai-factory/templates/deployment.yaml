@@ -6,6 +6,9 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ $name }}
+  {{- if ne .Release.Namespace "default" }}
+  namespace: {{ .Release.Namespace | quote }}
+  {{- end }}
   labels:
     {{- include "ai-factory.labels" . | nindent 4 }}
 spec:
@@ -191,7 +194,7 @@ spec:
           image: {{ include "ai-factory.image" .Values.images.dashboard | quote }}
           imagePullPolicy: {{ .Values.images.dashboard.pullPolicy }}
           securityContext:
-            {{- include "ai-factory.containerSecurity" 101 | nindent 12 }}
+            {{- include "ai-factory.containerSecurity" 10002 | nindent 12 }}
           command: [nginx, "-g", "daemon off;", "-c", /etc/factory-dashboard/nginx.conf]
           startupProbe:
             exec:

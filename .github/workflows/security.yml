@@ -185,7 +185,7 @@ jobs:
             if [[ "$profile" == private ]]; then values=(-f tests/kubernetes/private-values.yaml); fi
             output="$RUNNER_TEMP/rendered-$profile"
             "$RUNNER_TEMP/kube-tools/helm" template factory "$RUNNER_TEMP/chart/ai-factory" \
-              "${values[@]}" --output-dir "$output"
+              --namespace kube-test "${values[@]}" --output-dir "$output"
             if ! grep -Eq "^[[:space:]]+factory[.]ai/profile: \"$profile\"$" "$output/ai-factory/templates/deployment.yaml"; then
               echo "::error::Rendered workload does not match the $profile profile"
               exit 1
