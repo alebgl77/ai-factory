@@ -1539,6 +1539,20 @@ if (!process.env.E2E_BASE_URL) {
         check(`${mode}: the replay starts on a late correction and keeps focus inside the dialog`,
           await dialog.evaluate(el => el.contains(document.activeElement)) &&
           await dialog.locator('[data-replay-trace="after_commit_submit"]').isVisible());
+        check(`${mode}: contradictory replay data is refused even without Web Crypto`, await demo.evaluate(() => {
+          const { valid } = window.FactoryReplayPanel;
+          const source = window.FactoryERPReplay;
+          return valid(source) && [
+            ['workbench', 'timeout_error'],
+            ['after_commit_submit', 'correction'],
+            ['after_commit_sync', 'queue_after_restart'],
+            ['after_commit_submit', 'recovery_result'],
+          ].every(([trace, field]) => {
+            const changed = structuredClone(source);
+            changed.traces[trace][field] = 'unexpected';
+            return !valid(changed);
+          });
+        }));
         const digest = await demo.evaluate(() => {
           const { sha256, ...payload } = window.FactoryERPReplay;
           return { sha256, json: JSON.stringify(payload) };
@@ -1570,6 +1584,7 @@ if (!process.env.E2E_BASE_URL) {
         }
         await demo.keyboard.press('Escape');
         await dialog.waitFor({ state: 'hidden' });
+        await demo.waitForURL(url => !url.searchParams.has('replay'), { waitUntil: 'commit' });
         check(`${mode}: closing replay restores the launcher and preserves the locale`,
           await replay.evaluate(el => el === document.activeElement) &&
           !new URL(demo.url()).searchParams.has('replay') && new URL(demo.url()).searchParams.get('lang') === entryLanguage);
@@ -1618,6 +1633,25 @@ if (!process.env.E2E_BASE_URL) {
         await demo.keyboard.press('Escape');
         check(`${mode}: focus wraps in the console and Help and restores to their launchers in order`,
           consoleCloseFocused && consoleWrap && helpTrap && restoredPanel && await projects.evaluate(el => el === document.activeElement));
+
+        await projects.press('Enter');
+        const team = demo.locator('.portfolio[data-portfolio-state="demo"]');
+        const action = name => team.locator(`[data-portfolio-action="${name}:${portfolioId(21)}"]`);
+        const edit = team.locator('[data-portfolio-form]');
+        await action('inspect').press('Enter');
+        await action('command:pause').press('Enter');
+        await edit.locator('[value="evidence_gap"]').check();
+        await edit.locator('button[type="submit"]').press('Enter');
+        await action('command:takeover').press('Enter');
+        await edit.locator('[name="assignee"]').selectOption('employee:camille');
+        await edit.locator('button[type="submit"]').press('Enter');
+        const transfer = team.locator('[data-portfolio-detail]');
+        await transfer.locator('.portfolio-handover').waitFor();
+        check(`${mode}: taking over an agent keeps the supervisor reason and requires a fresh start`,
+          await action('command:start').isVisible() && !await action('command:resume').count() &&
+          (await transfer.innerText()).includes(isMobile ? 'Last supervisor pause' : 'Dernière suspension du manager') &&
+          await transfer.evaluate(el => el.scrollWidth <= el.clientWidth));
+        await demo.keyboard.press('Escape');
 
         if (mode === 'same-origin') {
           await sceneReady(demo);
@@ -1710,9 +1744,12 @@ if (!process.env.E2E_BASE_URL) {
             return false;
           }
         }));
-        await demo.goto(pagesRoot + `?lang=${targetLocale}&replay=erp`, { waitUntil: 'commit' });
+        await demo.goto(pagesRoot + `?lang=${targetLocale}&replay=erp&trace=fresh_key_control`, { waitUntil: 'commit' });
         await dialog.waitFor();
+        check(`${mode}: the retry choice links to the duplicate in the replay`,
+          await dialog.locator('#replayDrafts').textContent() === '2');
         await dialog.locator('#replayClose').click();
+        await demo.waitForURL(url => !url.searchParams.has('replay'), { waitUntil: 'commit' });
         await dialog.waitFor({ state: 'hidden' });
         check(`${mode}: a direct ERP link opens offline and can return to the floor`,
           !new URL(demo.url()).searchParams.has('replay') && await replay.isVisible());

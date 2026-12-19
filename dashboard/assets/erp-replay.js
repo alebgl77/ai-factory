@@ -17,12 +17,16 @@
       if (row?.draft_count !== count || !Array.isArray(row.amounts_minor) ||
           row.amounts_minor.length !== count || row.amounts_minor.some(amount => amount !== price) ||
           row.duplicates !== count - 1 || row.drafts_after_timeout !== 1 || row.drafts_after_recovery !== count) return false;
+      if (key !== 'workbench' && before.includes(key)) return row.approved_revisions === null && row.receipt_stable === null;
+      if (row.timeout_error !== 'outcome_unknown_retry_same_approval') return false;
       if (key === 'workbench') return row.stale_approval_error === 'stale_proposal' &&
         row.drafts_before_reapproval === 0 && row.receipt_stable === true &&
         JSON.stringify(row.approved_revisions) === '[1,2]';
-      if (before.includes(key)) return row.approved_revisions === null;
       const held = key === 'after_commit_sync';
       return JSON.stringify(row.approved_revisions) === '[1]' && row.hold_recorded === held &&
+        row.correction === (held ? 'sync_hold' : '409 reconciliation_required') &&
+        row.queue_after_restart === (held ? 'reconciliation_required' : 'pending_execution') &&
+        row.recovery_result === (held ? 'reconciliation_required' : 'executed') &&
         row.status_after_recovery_attempt === (held ? 'applying' : 'executed') &&
         JSON.stringify(row.queue_after_recovery_attempt) === (held ? '["reconciliation_required"]' : '[]');
     });

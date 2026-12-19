@@ -32,6 +32,7 @@
       && data.original_minor === 128900 && data.corrected_minor === 129900 && /^[a-f0-9]{64}$/.test(data.sha256)
       && valid(control, sameReference ? 1 : 2) && control.approved_revisions === null
       && valid(checked, 1) && checked.stale_approval_error === 'stale_proposal'
+      && checked.timeout_error === 'outcome_unknown_retry_same_approval' && control.receipt_stable === null
       && checked.receipt_stable === true && checked.drafts_before_reapproval === 0
       && Array.isArray(checked.approved_revisions) && checked.approved_revisions.length === 2
       && checked.approved_revisions[0] === 1 && checked.approved_revisions[1] === 2;

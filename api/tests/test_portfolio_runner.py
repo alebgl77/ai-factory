@@ -51,8 +51,10 @@ def setup(tmp_path):
     )
     clock = [NOW]
 
-    def config_for(mode="autonomous"):
-        policy = policy_file(tmp_path, groups=GROUPS, portfolio_roles=PORTFOLIO_ROLES, people={REL: ["p01"]},
+    def config_for(mode="autonomous", *, employee_parent=False):
+        # Only the hybrid runner cases move Alice from Operations into Customer Relations.
+        roster = {"people": {REL: ["p01"]}} if employee_parent else {}
+        policy = policy_file(tmp_path, groups=GROUPS, portfolio_roles=PORTFOLIO_ROLES, **roster,
                              portfolio_agents=BINDINGS, portfolio_autonomy={
                                  REL: {"read_only": "autonomous", "prepare": mode},
                              })
@@ -132,8 +134,8 @@ def test_lifespan_executes_and_projects_a_bound_child_only(setup, monkeypatch):
 
 
 def test_employee_parent_can_delegate_to_local_runner_and_keep_responsibility(setup):
-    build, _, _ = setup
-    api = build(lambda _: completion())
+    build, config_for, _ = setup
+    api = build(lambda _: completion(), settings=config_for(employee_parent=True))
     alice = who("alice", "relation-lead")
     root = task(api, 1, project(api, unit=REL), REL)
     root = assign(api, root, REL_MANAGER, "employee", "p01")
@@ -147,8 +149,8 @@ def test_employee_parent_can_delegate_to_local_runner_and_keep_responsibility(se
 
 
 def test_human_takeover_fences_in_flight_child_and_preserves_a_new_claim(setup):
-    build, _, _ = setup
-    api = build(lambda _: completion())
+    build, config_for, _ = setup
+    api = build(lambda _: completion(), settings=config_for(employee_parent=True))
     engine = api.app.state.portfolio_engine
     parent, child = queue(api)
     other = delegate(api, parent, REL_MANAGER, 3, mode="manual", agent_id="ag-support-research")

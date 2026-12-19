@@ -104,6 +104,7 @@ async function exercise(lang, slug, width) {
   for (const [retry, changes] of [
     [0, { workbench: { ...workbench, ...fresh, receipt_stable: true, approved_revisions: [1, 2] } }],
     [0, { workbench: { ...workbench, approved_revisions: [1] } }],
+    [0, { workbench: { ...workbench, timeout_error: 'unknown' } }],
     [0, { same_key_control: fresh }],
     [1, { fresh_key_control: same }],
     [0, undefined],
