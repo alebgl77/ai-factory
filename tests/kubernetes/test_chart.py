@@ -43,7 +43,12 @@ def test_package_and_validate_workload_security(chart, tmp_path, values):
     helm("package", chart, "--destination", tmp_path, "--version", "9.9.9-ci", "--app-version", "v9.9.9-ci")
     package = tmp_path / "ai-factory-9.9.9-ci.tgz"
     assert package.is_file()
-    documents = render(package, *values)
+    # Preserve the caller's choice of namespace when piping a plain render to kubectl -n.
+    assert "namespace" not in render(package, *values)["Deployment"]["metadata"]
+    manifests = helm("template", "factory", package, "--namespace", "factory-test", *values)
+    resources = [doc for doc in yaml.safe_load_all(manifests.stdout) if doc]
+    assert all(doc["metadata"]["namespace"] == "factory-test" for doc in resources)
+    documents = {doc["kind"]: doc for doc in resources}
     deployment = documents["Deployment"]["spec"]
     assert deployment["replicas"] == 1 and deployment["strategy"]["type"] == "Recreate"
     pod = deployment["template"]["spec"]
@@ -53,6 +58,7 @@ def test_package_and_validate_workload_security(chart, tmp_path, values):
     assert pod["securityContext"]["seccompProfile"]["type"] == "RuntimeDefault"
     for container in pod["containers"]:
         security = container["securityContext"]
+        assert security["runAsUser"] > 10000 and security["runAsGroup"] > 10000
         assert security["allowPrivilegeEscalation"] is False and security["readOnlyRootFilesystem"] is True
         assert "ALL" in security["capabilities"]["drop"]
         assert container["resources"]["requests"] and container["resources"]["limits"]

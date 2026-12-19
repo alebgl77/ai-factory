@@ -7,6 +7,13 @@
 - [ ] `node tests/e2e/run.mjs` (if the dashboard changed)
 - [ ] `python scripts/check_licenses.py` (if dependencies or images changed)
 
+## Review
+
+For changes to permissions, dependencies or deployments, identify the affected
+boundary, the regression test and how to roll back. Request an independent review
+on the final commit when another maintainer is available. Record outstanding
+review needs here and keep private security reports out of the PR.
+
 ## Checklist
 
 - [ ] Fictional data only, no secret, no real person or customer

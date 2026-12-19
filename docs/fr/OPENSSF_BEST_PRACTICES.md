@@ -2,26 +2,43 @@
 
 [English](../OPENSSF_BEST_PRACTICES.md) · **Français**
 
-Mis à jour le 2026-12-18 à partir du commit `de6e2a4` de `main`. La dernière release est la v1.2.1 (2026-11-27, commit de tag `92ef4fe`). L'édition précédente avait été préparée le 2026-11-27 à partir de `49ae650`. Le job CI `lint` et les notes de la release 1.3.0 ont été ajoutés après `de6e2a4` ; les lignes qui en dépendent le précisent. Ce dossier recense des preuves, sans attribuer de badge ni déclarer tous les critères satisfaits.
+Preuves vérifiées le 19 décembre 2026 sur [`d172f57`](https://github.com/alebgl77/ai-factory/commit/d172f57cdf5d074523934ba8fc77646c0b35db17) dans `main`. La dernière version publiée est la [v1.2.1](https://github.com/alebgl77/ai-factory/releases/tag/v1.2.1) du 27 novembre 2026 (`92ef4fe`). Cet inventaire ne certifie pas la conformité du projet et ne revendique aucun badge.
 
-La [recherche de projets](https://www.bestpractices.dev/en/projects.json?url=https%3A%2F%2Fgithub.com%2Falebgl77%2Fai-factory) n'a trouvé aucune candidature le 2026-11-27. Le 2026-12-18, bestpractices.dev n'était pas joignable depuis l'environnement qui a préparé cette mise à jour : ni cette recherche ni les pages de critères n'ont donc été revérifiées. Les vérifier toutes deux avant de candidater.
+La [recherche de projets](https://www.bestpractices.dev/en/projects.json?url=https%3A%2F%2Fgithub.com%2Falebgl77%2Fai-factory) du 27 novembre 2026 n'a trouvé aucune candidature. Vérifier si une fiche existe avant toute inscription. Le 19 décembre 2026, Scorecard ne détectait aucune démarche pour le badge.
 
-Utiliser les [critères officiels passing](https://www.bestpractices.dev/en/criteria/0) et leurs [détails d'applicabilité](https://www.bestpractices.dev/en/criteria/0?details=true), lus pour la dernière fois le 2026-11-27. **E** indique une preuve dans le dépôt ; **O**, une vérification ou attestation du responsable ; **G**, une lacune non résolue. Ces étiquettes ne sont pas les réponses du formulaire. N/A exige que le critère l'autorise et une justification factuelle.
+Les [critères officiels du niveau passing](https://www.bestpractices.dev/en/criteria/0) et leurs [conditions d'application](https://www.bestpractices.dev/en/criteria/0?details=true) ont été consultés le 19 décembre 2026. **E** indique une preuve dans le dépôt. **O** exige une vérification ou une attestation du responsable. **G** indique une lacune. Justifier chaque réponse N/A et vérifier que le critère l'autorise.
 
-## Preuves vérifiées sur `de6e2a4` (2026-12-18)
+## Preuves sur `d172f57` au 19 décembre 2026
 
 | Contrôle | Résultat |
 |---|---|
-| [Exécution CI 50251804421](https://github.com/alebgl77/ai-factory/actions/runs/50251804421) | 12 jobs réussis : détection des changements, pytest API et garde-fous, configuration, gitleaks, licences, actionlint et zizmor, validation Compose, e2e navigateur, identité des images de release, smoke de la pile complète et e2e SSO. Le job Kubernetes a été sauté, la détection des changements n'ayant trouvé aucune modification Kubernetes. |
-| [Exécution sécurité 50251804443](https://github.com/alebgl77/ai-factory/actions/runs/50251804443) | pip-audit, analyse Trivy du dépôt, analyse Trivy et SBOM des six images, SBOM des sources : tous réussis. |
-| [Exécution CodeQL 50251804501](https://github.com/alebgl77/ai-factory/actions/runs/50251804501) | Analyses Actions, JavaScript/TypeScript et Python en `security-extended` réussies. |
-| [Exécution fuzzing 50251804495](https://github.com/alebgl77/ai-factory/actions/runs/50251804495) | Les deux cibles Atheris ont exécuté 25 000 entrées chacune, sans plantage. |
-| [Exécution Scorecard 50251804473](https://github.com/alebgl77/ai-factory/actions/runs/50251804473) | Réussie. Score global 7,6. |
-| gitleaks 8.30.1 en local | Aucune fuite dans l'arbre de travail ni dans les 59 commits de l'historique. |
-| pip-audit en local | Aucune vulnérabilité connue dans les 10 fichiers de dépendances verrouillés par hachage. |
-| Réglages du dépôt (API GitHub) | Signalement privé de vulnérabilités, secret scanning, push protection et mises à jour de sécurité Dependabot activés. GitHub Discussions est désactivé. |
-| Données du dépôt (API GitHub) | Alertes Dependabot, tous états confondus : 0. Avis de sécurité du dépôt visibles depuis cette session : 0. Issues : 0 depuis la création le 2026-11-04, pour 85 pull requests. |
-| Code scanning sur `main` (vue du responsable) | Seules les quatre alertes de posture Scorecard étaient ouvertes : Maintained, Code-Review, Branch-Protection et CII-Best-Practices. Aucune alerte CodeQL ou Trivy ouverte. L'API code scanning n'est pas lisible depuis cette session. |
+| [CI](https://github.com/alebgl77/ai-factory/actions/runs/50514130292) | Les 14 tâches ont réussi, dont Kubernetes, la pile complète, le SSO et l'analyse du code. L'API compte 1 093 tests réussis et deux ignorés. Les 275 contrôles du tableau de bord ont réussi. |
+| [Sécurité](https://github.com/alebgl77/ai-factory/actions/runs/50514130238) | Les neuf tâches ont réussi, dont Trivy et les inventaires logiciels des six images. L'[analyse du dépôt](https://github.com/alebgl77/ai-factory/actions/runs/50514130238/job/155864728538) a ignoré le chart Helm non assemblé, faute de ressources partagées. |
+| [CodeQL](https://github.com/alebgl77/ai-factory/actions/runs/50514130220) | Les analyses Actions, JavaScript/TypeScript et Python avec `security-extended` ont réussi. |
+| [Fuzzing](https://github.com/alebgl77/ai-factory/actions/runs/50514130193) | Chacune des deux cibles Atheris a traité 25 000 entrées sans plantage. |
+| [OpenSSF Scorecard](https://github.com/alebgl77/ai-factory/actions/runs/50514130230/job/155864728419) | L'analyse a abouti avec quatre alertes ouvertes, détaillées ci-dessous. |
+| [Gitleaks](https://github.com/alebgl77/ai-factory/actions/runs/50514130292/job/155864729133) | Aucune fuite détectée dans l'arbre de travail ni dans les 207 commits analysés. |
+| [pip-audit](https://github.com/alebgl77/ai-factory/actions/runs/50514130238/job/155864728741) | Aucune vulnérabilité connue signalée dans les 11 fichiers de verrouillage des dépendances Python. |
+| Réglages GitHub | Le signalement privé, l'analyse des secrets, la protection des envois et les mises à jour de sécurité Dependabot sont activés. |
+| [Sécurité GitHub](https://github.com/alebgl77/ai-factory/security) (vue du responsable) | Aucune alerte de vulnérabilité Dependabot ouverte, aucun secret détecté par GitHub et aucune alerte CodeQL ou Trivy ouverte sur `main`. |
+| [Archives des tickets publics](https://github.com/alebgl77/ai-factory/issues?q=is%3Aissue) | Aucun ticket déposé depuis la création du dépôt le 4 novembre 2026. |
+
+### Alertes Scorecard ouvertes
+
+GitHub restreint l'accès au détail des alertes. Le [journal public](https://github.com/alebgl77/ai-factory/actions/runs/50514130230/job/155864728419) contient les mêmes constats.
+
+| Alerte | Constat | Preuves à vérifier |
+|---|---|---|
+| [#1 Branch-Protection](https://github.com/alebgl77/ai-factory/security/code-scanning/1) | 4/10. La [règle de main](https://api.github.com/repos/alebgl77/ai-factory/rulesets/26648663) exige une pull request et autorise la fusion sans approbation. | Confirmer la disponibilité d'un relecteur indépendant habilité à écrire avant d'exiger une approbation, une revue par les responsables du code et l'approbation du dernier envoi. Vérifier ensuite les règles effectives. |
+| [#3 Code-Review](https://github.com/alebgl77/ai-factory/security/code-scanning/3) | Scorecard n'a compté aucune approbation sur 18 changements. | Consigner les revues indépendantes sur GitHub avant fusion. Vérifier l'échantillon lors d'une analyse ultérieure. |
+| [#4 Maintained](https://github.com/alebgl77/ai-factory/security/code-scanning/4) | Le dépôt a moins de 90 jours. | Il atteindra 90 jours le 2 février 2027 à 10 h 27 min 26 s UTC. Consulter l'évaluation de l'activité lors d'une analyse ultérieure. |
+| [#5 CII-Best-Practices](https://github.com/alebgl77/ai-factory/security/code-scanning/5) | Scorecard n'a détecté aucune démarche pour le badge. | Effectuer les vérifications du responsable ci-dessous, puis contrôler la fiche publique et l'analyse suivante. |
+
+### Contrôles ajoutés après ce relevé
+
+- [CODEOWNERS](../../.github/CODEOWNERS) oriente les contributions externes vers le responsable du dépôt. Une approbation indépendante exige toujours un autre relecteur habilité.
+- Le [workflow de sécurité](../../.github/workflows/security.yml) lit les règles actives de `main` et vérifie les 22 contrôles requis et les identifiants de leurs applications GitHub. Il signale les régressions. Il ne peut ni modifier les paramètres, ni imposer de nouvelles approbations, ni examiner les dérogations.
+- L’analyse des sources par Trivy peut ignorer le chart Helm brut. Le contrôle obligatoire du dépôt utilise également Helm pour produire les manifestes de démonstration et du profil privé de test, puis [vérifie les rapports Kubernetes](../../scripts/check_chart_scan.py). Des résultats manquants sur le déploiement ou des anomalies de gravité élevée ou critique font échouer ce contrôle. Les deux profils de test utilisent un espace de noms dédié et des identifiants utilisateur et groupe supérieurs à 10000. Le profil privé de test autorise des images locales. Avant tout déploiement réel, vérifier les registres autorisés et épingler les images par leur empreinte. L’avis sur les registres (KSV-0125) reste visible.
 
 ## Critères obligatoires : 43 identifiants
 
@@ -35,14 +52,14 @@ Utiliser les [critères officiels passing](https://www.bestpractices.dev/en/crit
 | `documentation_basics` | E | [README](../../README.fr.md), [index documentaire](README.md), [guide de déploiement](../DEPLOYMENT.md). |
 | `documentation_interface` | E | [Contrat API](../CONTRACT.md), [README API](../../api/README.fr.md), `/api/v1/docs` généré. |
 | `sites_https` | E | [Dépôt](https://github.com/alebgl77/ai-factory), [démo](https://alebgl77.github.io/ai-factory/), [releases](https://github.com/alebgl77/ai-factory/releases) en HTTPS. |
-| `discussion` | E | Les [issues](https://github.com/alebgl77/ai-factory/issues) publiques sont recherchables, adressables par URL et utilisables dans un navigateur. GitHub Discussions est désactivé, mais le [sélecteur d'issues](../../.github/ISSUE_TEMPLATE/config.yml) y renvoie. Activer Discussions ou retirer ce lien. |
-| `maintained` | E | `main` a reçu 24 commits après `49ae650`, le dernier étant `de6e2a4` du 2026-12-18. Réévaluer au moment de la candidature. |
+| `discussion` | E | Les [tickets publics](https://github.com/alebgl77/ai-factory/issues) permettent des échanges consultables par recherche et lien permanent. Le [sélecteur de tickets](../../.github/ISSUE_TEMPLATE/config.yml) oriente les signalements de sécurité vers un canal privé. |
+| `maintained` | E | Sept commits ont rejoint `main` entre la version examinée précédemment (`de6e2a4`) et `d172f57` le 19 décembre 2026. Vérifier l'activité récente au moment de candidater. |
 | `repo_public` | E | [Sources publiques](https://github.com/alebgl77/ai-factory). |
 | `repo_track` | E | L'historique Git conserve auteurs, dates et différences. |
 | `repo_interim` | E | L'[historique](https://github.com/alebgl77/ai-factory/commits/main/) et les pull requests conservent les changements entre releases. |
 | `version_unique` | E | [CHANGELOG](../../CHANGELOG.md) et [workflow de release](../../.github/workflows/release.yml) utilisent des tags versionnés. |
 | `release_notes` | E | Le [CHANGELOG](../../CHANGELOG.md) décrit les changements et prérequis de mise à jour ; le workflow de release l'utilise. |
-| `release_notes_vulns` | O | Aucun avis de sécurité n'a été publié pour le code du projet. `main` corrige des vulnérabilités qu'aucune release ne livre encore : `ee533f8` (#73) nomme CVE-2026-136270 dans la libc. Les analyses planifiées du commit v1.2.1 ont aussi signalé des résultats HIGH sur les images à partir du 2026-12-03, par exemple busybox CVE-2026-140044 et OpenSSL CVE-2026-107494 (exécutions [47020554867](https://github.com/alebgl77/ai-factory/actions/runs/47020554867) et [47647339130](https://github.com/alebgl77/ai-factory/actions/runs/47647339130)). La [section 1.3.0 du CHANGELOG](../../CHANGELOG.md#130-2026-12) nomme CVE-2026-107494, CVE-2026-124709, CVE-2026-136270 et CVE-2026-140044 avec les images concernées. Elle deviendra une preuve de notes de release une fois la v1.3.0 publiée. |
+| `release_notes_vulns` | O | Vérifier si un avis de sécurité propre au code du projet concerne la prochaine version. `main` corrige des vulnérabilités qu'aucune release ne livre encore : `ee533f8` (#73) nomme CVE-2026-136270 dans la libc. Les analyses planifiées du commit v1.2.1 ont aussi signalé des résultats HIGH sur les images à partir du 2026-12-03, par exemple busybox CVE-2026-140044 et OpenSSL CVE-2026-107494 (exécutions [47020554867](https://github.com/alebgl77/ai-factory/actions/runs/47020554867) et [47647339130](https://github.com/alebgl77/ai-factory/actions/runs/47647339130)). La [section 1.3.0 du CHANGELOG](../../CHANGELOG.md#130-2026-12) nomme CVE-2026-107494, CVE-2026-124709, CVE-2026-136270 et CVE-2026-140044 avec les images concernées. Elle deviendra une preuve de notes de release une fois la v1.3.0 publiée. |
 | `report_process` | E | [Guide de contribution](../../CONTRIBUTING.md) et [formulaire de bug](../../.github/ISSUE_TEMPLATE/bug_report.yml). |
 | `report_responses` | O | Aucune issue n'a été ouverte depuis la création du dépôt : la fenêtre de 2 à 12 mois ne contient aucun signalement. Répondre comme le formulaire le permet pour zéro signalement, en citant ce décompte. |
 | `report_archive` | E | [Archive des issues](https://github.com/alebgl77/ai-factory/issues?q=is%3Aissue). |
@@ -53,7 +70,7 @@ Utiliser les [critères officiels passing](https://www.bestpractices.dev/en/crit
 | `test` | E | Suites publiques pytest et navigateur ; commandes dans [CONTRIBUTING](../../CONTRIBUTING.md) et la CI. |
 | `test_policy` | E | Le guide de contribution exige explicitement des tests automatisés pour toute fonctionnalité majeure. |
 | `tests_are_added` | E | `4d7b9a6` (#79) ajoute des tests API, de déploiement et navigateur avec l'isolation des espaces de travail et les changements SSO. `92ef4fe` (1.2.1) ajoute des cibles de fuzzing et des tests de régression avec la correction des adresses de pairs. |
-| `warnings` | E | Le job CI `lint`, ajouté après `de6e2a4`, exécute Ruff (`E4`, `E7`, `E9`, `F`) sur les fichiers Python suivis, ShellCheck sur chaque script shell suivi, et ESLint `recommended` sur le JavaScript du dashboard et des tests navigateur, y compris les scripts des pages HTML. Tout résultat fait échouer le job ; ESLint tourne avec `--max-warnings 0`. Le code vendu, généré et `integrations/` est exclu. actionlint vérifie toujours les étapes `run:` des workflows et CodeQL ses requêtes de sécurité. Tant que le job n'a pas tourné sur `main`, la preuve est sa configuration et une exécution locale sans résultat : consigner ici sa première exécution réussie sur `main`. |
+| `warnings` | E | L'analyse a réussi sur `main` [dès son introduction dans `6a34410`](https://github.com/alebgl77/ai-factory/actions/runs/50317850469/job/155212555129) et [sur `d172f57`](https://github.com/alebgl77/ai-factory/actions/runs/50514130292/job/155864729252). Elle utilise Ruff (`E4`, `E7`, `E9`, `F`), ShellCheck et ESLint `recommended` avec `--max-warnings 0`, y compris pour les scripts des pages HTML du tableau de bord. Le code tiers importé, le code généré et `integrations/` sont exclus. Actionlint contrôle séparément les étapes des workflows. |
 | `warnings_fixed` | E | Les premières exécutions ont signalé 6 résultats de style Ruff (E702, E731), 7 résultats ShellCheck (6 × SC2337 sur des pipelines `grep -q`, 1 × SC2034) et 2 résultats ESLint (une affectation inutile et un échappement inutile dans une expression régulière). Tous sont corrigés dans le code. Le ShellCheck embarqué dans l'image de la CI a aussi signalé une note SC2016 sur un script `bash -c` volontairement entre apostrophes : une directive sur cette ligne la désactive et en donne la raison. Les 26 signalements Ruff restants sont des imports de fixtures pytest partagées, vus comme inutilisés ou redéfinis ; `ruff.toml` ignore F401 et F811 dans ces deux fichiers de test et en donne la raison. |
 | `know_secure_design` | O | Un développeur principal doit évaluer personnellement les connaissances de conception détaillées par le critère ; code et scanners ne les attestent pas. |
 | `know_common_errors` | O | Un développeur principal doit attester des classes de vulnérabilités pertinentes et de leurs parades d'après ses propres connaissances. |
@@ -65,11 +82,11 @@ Utiliser les [critères officiels passing](https://www.bestpractices.dev/en/crit
 | `crypto_random` | O | Les clés et nonces du projet viennent de `secrets` ou `uuid4` en Python, et les identifiants côté navigateur de `crypto.getRandomValues`. `Math.random` dans [dashboard/index.html](../../dashboard/index.html) ne sert qu'à nommer les réservations locales de la démo et à déphaser les animations, jamais à produire un secret. Confirmer le périmètre des services embarqués. |
 | `delivery_mitm` | E | Sources/releases en HTTPS et [vérification des signatures](../../SECURITY.md#vérifier-une-release). |
 | `delivery_unsigned` | E | Les téléchargements de build passent uniquement en HTTPS et sont vérifiés par une empreinte SHA-256 versionnée dans le dépôt ([outils Kubernetes](../../.github/scripts/install_kubernetes_tools.sh), [Syft](../../.github/scripts/install_syft.sh)). Les images de base sont épinglées par digest. Les installations Python utilisent `--require-hashes`. L'archive three.js est comparée à une empreinte SRI épinglée ([Dockerfile dashboard](../../dashboard/Dockerfile)). Aucune empreinte n'est récupérée par le réseau. |
-| `vulnerabilities_fixed_60_days` | O | `main` est propre sur `de6e2a4` : voir l'exécution sécurité, pip-audit, Dependabot et le code scanning ci-dessus. Les correctifs listés sous `release_notes_vulns` ne sont dans aucune release, et les images signées v1.2.1 leur sont antérieures. La v1.3.0 est préparée pour les livrer : une version mineure, car `main` porte aussi des fonctionnalités depuis la v1.2.1. Vérifier ce que disent les détails officiels des correctifs non publiés, et la publier dans les 60 jours suivant chaque première divulgation publique. |
-| `no_leaked_credentials` | E | gitleaks ne trouve aucune fuite dans l'arbre ni dans l'historique complet, en local comme en CI. Le secret scanning et la push protection de GitHub sont activés. Les alertes de secret scanning ne sont pas lisibles depuis cette session : consulter une fois Security › Secret scanning avant de candidater. |
-| `static_analysis` | E | CodeQL `security-extended` couvre Actions, JavaScript/TypeScript et Python à chaque push, à chaque pull request et chaque semaine. Il a réussi sur `de6e2a4` et sur le commit de tag v1.2.1 `92ef4fe` ([exécution 46026363225](https://github.com/alebgl77/ai-factory/actions/runs/46026363225)). zizmor contrôle les workflows. |
+| `vulnerabilities_fixed_60_days` | O | Les images signées v1.2.1 précèdent les correctifs indiqués sous `release_notes_vulns`. Vérifier le périmètre de chaque constat de gravité moyenne ou supérieure et comparer la date de première divulgation publique à la date de publication du correctif. Le [critère](https://www.bestpractices.dev/en/criteria/0?details=true) exige la publication du correctif sous 60 jours pour chaque constat concerné. |
+| `no_leaked_credentials` | E | Gitleaks et GitHub n'ont détecté aucun secret le 19 décembre 2026. La protection des envois est activée. Revérifier avant la candidature. |
+| `static_analysis` | E | CodeQL `security-extended` couvre Actions, JavaScript/TypeScript et Python lors des push sur `main`, des pull requests visant `main` et chaque semaine. Il a réussi sur `d172f57` et sur le commit de tag v1.2.1 `92ef4fe` ([exécution 46026363225](https://github.com/alebgl77/ai-factory/actions/runs/46026363225)). zizmor contrôle les workflows. |
 | `static_analysis_fixed` | O | Aucune alerte CodeQL ou Trivy n'est ouverte sur `main`. Examiner les alertes fermées dans Security › Code scanning pour les vulnérabilités exploitables confirmées, moyennes ou supérieures, et leurs dates de correction. Une exclusion ou une exception amont ne prouve pas une correction. |
-| `dynamic_analysis_fixed` | O | Le fuzzing réussit sur `de6e2a4` et `92ef4fe`, sans plantage ouvert. Indiquer si la correction des adresses de pairs de la 1.2.1 venait de l'analyse dynamique, avec sa sévérité et ses dates. |
+| `dynamic_analysis_fixed` | O | Le fuzzing réussit sur `d172f57` et `92ef4fe`, sans plantage ouvert. Indiquer si la correction des adresses de pairs de la 1.2.1 venait de l'analyse dynamique, avec sa sévérité et ses dates. |
 
 ## Réponses SHOULD et SUGGESTED
 
@@ -78,15 +95,15 @@ Une réponse SHOULD non satisfaite demande une justification ; les éléments SU
 | Niveau et identifiants exacts | Preuve ou action restante |
 |---|---|
 | SHOULD : `contribution_requirements`, `english`, `report_tracker`, `test_invocation` | Règles de contribution, documentation anglaise, issues et `python -m pytest` documentés. |
-| SHOULD : `enhancement_responses` | Aucune demande d'amélioration n'a encore été déposée (0 issue au 2026-12-18). |
+| SHOULD : `enhancement_responses` | Aucune demande d'amélioration n'a encore été déposée (0 issue au 2026-12-19). |
 | SHOULD : `build_floss_tools` | Examiner la construction par défaut et l'outillage GPU optionnel ; distinguer outils et services externes. |
 | SHOULD : `crypto_call`, `crypto_weaknesses`, `crypto_pfs` | Le code du projet appelle des bibliothèques standard (`hashlib`, `hmac`, `secrets`, Web Crypto) et n'implémente aucune primitive. Le responsable examine les échanges de clés TLS entre services. Aucun N/A global. |
 | SHOULD : `vulnerabilities_critical_fixed` | Aucun signalement critique reçu. Les barrières d'images bloquent les résultats CRITICAL corrigeables. Le responsable confirme les dates au moment de candidater. |
 | SUGGESTED : `floss_license_osi`, `repo_distributed`, `version_semver`, `version_tags` | MIT, Git et tags versionnés constituent des preuves. |
 | SUGGESTED : `build_common_tools`, `test_continuous_integration`, `tests_documented_added` | Docker/setuptools, CI et politique de tests des contributions constituent des preuves. |
 | SUGGESTED : `test_most`, `warnings_strict` | Aucun taux global de couverture des branches n'est établi. `warnings_strict` n'est pas revendiqué : la CI échoue au moindre résultat, mais Ruff applique un jeu de règles minimal et ESLint ses règles recommandées. |
-| SUGGESTED : `static_analysis_common_vulnerabilities`, `static_analysis_often` | CodeQL utilise `security-extended` sur push/PR, avec une exécution hebdomadaire. |
-| SUGGESTED : `dynamic_analysis` | Le fuzzing Atheris ([cibles et commandes](../../tests/fuzz/README.md), [workflow](../../.github/workflows/fuzzing.yml)) a réussi sur `de6e2a4` et sur le commit de tag v1.2.1 ([exécution 46026363292](https://github.com/alebgl77/ai-factory/actions/runs/46026363292)). |
+| SUGGESTED : `static_analysis_common_vulnerabilities`, `static_analysis_often` | CodeQL utilise `security-extended` pour les push et les pull requests visant `main`, avec une exécution hebdomadaire. |
+| SUGGESTED : `dynamic_analysis` | Le fuzzing Atheris ([cibles et commandes](../../tests/fuzz/README.md), [workflow](../../.github/workflows/fuzzing.yml)) a réussi sur `d172f57` et sur le commit de tag v1.2.1 ([exécution 46026363292](https://github.com/alebgl77/ai-factory/actions/runs/46026363292)). |
 | SUGGESTED : `dynamic_analysis_unsafe` | N/A possible pour le code Python/JavaScript/shell du projet ; confirmer l'absence de code produit dans un langage sans sûreté mémoire. |
 | SUGGESTED : `dynamic_analysis_enable_assertions` | Tests pytest et navigateur avec assertions ; les cibles de fuzzing vérifient leurs invariants par des assertions. |
 
@@ -111,10 +128,7 @@ Pour le fuzzing instrumenté sous Linux/Python 3.12, suivre les commandes exacte
 ## Étapes du responsable avant candidature publique
 
 1. Publier la v1.3.0, qui livre les correctifs listés sous `release_notes_vulns` et dont les notes de release nomment chaque CVE. Conserver son commit et les URL de ses exécutions CI, sécurité, CodeQL et fuzzing réussies, et lier la release signée.
-2. Ajouter `Lint (Ruff, ShellCheck, ESLint)` aux checks requis du ruleset de `main`, et consigner sous `warnings` la première exécution réussie du job sur `main`.
-3. Activer GitHub Discussions ou retirer son lien du sélecteur d'issues.
-4. Résoudre chaque entrée O restante ou la déclarer honnêtement : dates de réponse, alertes fermées de code scanning et de secret scanning, périmètre cryptographique et connaissances personnelles. Garder confidentiel le contenu des signalements privés.
-5. Ouvrir [New project](https://www.bestpractices.dev/en/projects/new), se connecter et autoriser explicitement la création de compte si nécessaire. Enregistrer `https://github.com/alebgl77/ai-factory` ; saisir uniquement des réponses vérifiées et preuves publiques. L'URL de candidature publique sera attribuée sur place ; aucune n'est attribuée dans ce dossier.
-6. Relire la candidature publique, compléter chaque réponse requise et obtenir un vrai badge passing avant d'ajouter son identifiant/lien au dépôt. L'exécution Scorecard suivante recalcule alors `CII-Best-Practices` ; elle seule montre si son alerte se ferme.
-
-Le seuil d'âge indépendant de Scorecard `Maintained` reste temporel : il se lève après le 2027-02-02, 90 jours après la création. `Branch-Protection` et `Code-Review` nécessitent une participation humaine indépendante réelle pour les exigences de revue restantes : approbations requises, revue des code owners et approbation du dernier push. Garder un seul mainteneur ne satisfait pas ces exigences de revue. Ce dossier ne change pas ces faits.
+2. Vérifier sur le commit candidat que le [contrôle de configuration obligatoire](../../.github/workflows/ci.yml) et le lint dont il dépend ont réussi. La règle de branche désigne le contrôle de configuration.
+3. Vérifier chaque entrée O restante, dont les dates de réponse, les alertes closes, le périmètre cryptographique et les connaissances personnelles. Garder les signalements privés confidentiels.
+4. Vérifier si une candidature existe. Au besoin, enregistrer `https://github.com/alebgl77/ai-factory` via [New project](https://www.bestpractices.dev/en/projects/new) avec l'accord du responsable. Saisir uniquement des réponses vérifiées et des liens publics.
+5. Relire la candidature publique et compléter chaque réponse requise. Ajouter le badge passing au dépôt uniquement après son attribution par OpenSSF.

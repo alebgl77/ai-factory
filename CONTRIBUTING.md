@@ -46,5 +46,16 @@ python scripts/check_licenses.py && scripts/scan_secrets.sh .
 Small, focused PRs with a clear description and passing CI. For larger changes, open an issue
 first to discuss the design.
 
+[CODEOWNERS](.github/CODEOWNERS) routes incoming changes to the maintainer.
+For security-sensitive changes, seek a second maintainer’s review of the final diff
+and record it as a GitHub pull request review. The author cannot approve their
+own changes. Keep any unreviewed change identifiable as such.
+
+The required configuration job checks the lint result. The security workflow
+checks [effective branch rules](scripts/check_main_rules.py) daily and on changes.
+It reports missing review requirements separately from regressions in the 22
+existing checks. Changes to required check names or their GitHub App providers
+need a matching update to the tested policy. The rules endpoint omits bypasses.
+
 [OpenSSF Best Practices evidence](docs/OPENSSF_BEST_PRACTICES.md) ·
 [Dossier en français](docs/fr/OPENSSF_BEST_PRACTICES.md)
