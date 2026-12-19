@@ -1057,8 +1057,8 @@ function statusVisual(r, { x, z, hw, hd, pinY, haloOp = 0.85, focus, px = x, pz 
   const el = document.createElement('div'); el.className = 'tag'; el.dataset.res = r.id;
   el.innerHTML = '<div class="tag-in"></div>';
   el.addEventListener('click', ev => { ev.stopPropagation(); selectResource(r.id, true); });
-  el.addEventListener('pointerenter', () => { S.hover = { kind: 'res', id: r.id }; el.classList.add('is-hover'); });
-  el.addEventListener('pointerleave', () => { if (S.hover?.id === r.id) S.hover = null; el.classList.remove('is-hover'); hideTooltip(); });
+  el.addEventListener('pointerenter', () => setSceneHover({ kind: 'res', id: r.id }));
+  el.addEventListener('pointerleave', () => { if (S.hover?.id === r.id) setSceneHover(null); hideTooltip(); });
   const label = new CSS2DObject(el); label.position.set(px, pinY + 0.62, pz); label.center.set(0.5, 1); scene.add(label);
   VIS[r.id] = { r, halo, haloMat, haloOp, pin, pinMat, pinY, label, el, target: new THREE.Color('#888'), avatars: [], phase: Math.random() * 6.28,
     focus: focus || new THREE.Vector3(x, 0, z), state: null, labelKey: '' };
@@ -1585,7 +1585,7 @@ function initScene() {
     e.preventDefault(); POV.walk = null;
     const st = -Math.sign(e.deltaY) * 0.45; povMove(-Math.sin(POV.yaw) * st, -Math.cos(POV.yaw) * st);
   }, { passive: false });
-  dom.addEventListener('pointerleave', () => { pointerInside = false; if (S.hover?.kind !== 'label') { S.hover = null; hideTooltip(); dom.style.cursor = ''; } });
+  dom.addEventListener('pointerleave', () => { pointerInside = false; if (S.hover?.kind !== 'label') { setSceneHover(null); hideTooltip(); dom.style.cursor = ''; } });
   dom.addEventListener('pointerdown', e => {
     down = { x: e.clientX, y: e.clientY }; hideTooltip();
     if (POV.active) { POV.touch = e.pointerType === 'touch'; POV.look = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: POV.yaw, pitch: POV.pitch }; dom.setPointerCapture?.(e.pointerId); }
@@ -1624,16 +1624,23 @@ function pickAt() {
   const hit = raycaster.intersectObjects(PICK, false)[0];
   return hit ? hit.object.userData : null;
 }
+function setSceneHover(next) {
+  const prev = S.hover;
+  if (prev?.kind === next?.kind && prev?.id === next?.id) return;
+  S.hover = next;
+  if (prev?.kind === 'res') VIS[prev.id]?.el.classList.remove('is-hover');
+  if (next?.kind === 'res') VIS[next.id]?.el.classList.add('is-hover');
+  // A free desk may gain priority without changing its label width.
+  if (prev?.kind === 'res' || next?.kind === 'res') labelsDirty = true;
+}
 function doHover() {
   pickDirty = false;
   if (!pointerInside || !lastPointer || POV.drag || POV.anim) return;
   if (POV.active && POV.look) return;
   const h = POV.active ? povRay() : pickAt();
   if (POV.active) { if (h) POV.cursor.visible = false; else povCursor(lastPointer); }
-  const prev = S.hover;
-  S.hover = h ? { kind: h.kind, id: h.id } : null;
+  setSceneHover(h ? { kind: h.kind, id: h.id } : null);
   if (!POV.active || h) renderer.domElement.style.cursor = h ? 'pointer' : '';
-  if (prev?.id !== S.hover?.id) for (const v of Object.values(VIS)) v.el.classList.toggle('is-hover', S.hover?.kind === 'res' && S.hover.id === v.r.id);
   if (h) showTooltip(h, lastPointer); else hideTooltip();
 }
 
