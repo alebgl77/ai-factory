@@ -66,3 +66,35 @@
   .portfolio .portfolio-reasons { flex-direction: column }
   .portfolio .portfolio-reasons label { gap: 10px }
 }
+
+.portfolio .portfolio-guide {
+  padding:12px;
+  background:var(--panel-2);
+  border:1px solid var(--border);
+  border-radius:var(--r);
+}
+.portfolio-guide > b { margin-inline-end:auto }
+.portfolio .portfolio-guide button,
+.portfolio .portfolio-form [type="submit"]:enabled {
+  background:var(--accent);
+  color:var(--on-accent);
+  border-color:var(--accent);
+  padding:8px 12px;
+  border-radius:var(--r-sm);
+}
+.portfolio .portfolio-guide button + button {
+  background:var(--panel);
+  border-color:var(--border-strong);
+  color:var(--text);
+}
+.portfolio .portfolio-guide button:hover,
+.portfolio .portfolio-form [type="submit"]:enabled:hover {
+  background:var(--accent-soft);
+  color:var(--accent);
+  border-color:var(--accent);
+}
+.portfolio-handover { padding-block:6px; background:var(--panel-2) }
+@media (max-width:600px) {
+  .portfolio .portfolio-guide { display:grid; grid-template-columns:minmax(0,1fr) }
+  .portfolio .portfolio-guide button { text-align:start }
+}

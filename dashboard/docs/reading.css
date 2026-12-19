@@ -1,0 +1,106 @@
+/* SPDX-License-Identifier: MIT */
+/* Shared reading layout for the operations guide, architecture atlas and roadmap. */
+:root {
+  color-scheme: light;
+  --gutter: clamp(1rem, 3vw, 2.5rem);
+  --shell: min(100% - 2 * var(--gutter), 76rem);
+  --reading-gap: clamp(1.5rem, 4vw, 3rem);
+  font-family: var(--factory-face);
+  background: var(--factory-paper);
+  color: var(--factory-ink);
+  scroll-padding-top: 1rem;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+a { color: var(--factory-green); text-underline-offset: .2em; }
+a:hover { text-decoration-thickness: .14em; }
+:focus-visible { outline: 3px solid var(--factory-focus); outline-offset: 3px; }
+.skip {
+  position: fixed;
+  inset: .5rem auto auto .5rem;
+  z-index: 2;
+  padding: .75rem 1rem;
+  color: var(--factory-ink);
+  background: var(--factory-surface);
+  border-radius: var(--factory-radius);
+  transform: translateY(-160%);
+}
+.skip:focus { transform: none; }
+
+.masthead, .masthead-actions, .locales, footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+}
+.masthead {
+  justify-content: space-between;
+  min-height: 64px;
+  padding: .5rem max(var(--gutter), calc((100% - 84rem) / 2));
+}
+.masthead-actions {
+  font-size: .875rem;
+  font-weight: 600;
+  column-gap: clamp(.5rem, 2vw, 1.5rem);
+}
+.masthead-actions a { text-decoration: none; }
+.masthead-actions > a[aria-current] {
+  color: var(--factory-lime);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: .45em;
+}
+.locales { gap: .25rem; }
+.locale-switch, .locales a {
+  justify-content: center;
+  min-width: 44px;
+  padding: .25rem .5rem;
+  border: 1px solid #87978b;
+  border-radius: var(--factory-radius);
+  font: 650 .8125rem/1 var(--factory-mono);
+}
+.locales a[aria-current] { color: var(--factory-night); background: var(--factory-lime); border-color: var(--factory-lime); }
+.locales a[aria-current]:hover { color: var(--factory-night); text-decoration: underline; }
+
+main, footer { width: var(--shell); margin-inline: auto; }
+main { margin-block: var(--reading-gap); }
+footer {
+  justify-content: space-between;
+  padding-block: 1rem;
+  border-top: 1px solid var(--factory-line);
+  color: var(--factory-muted);
+  font-size: .875rem;
+}
+footer a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
+h1, h2, h3 { margin: 0; line-height: 1.15; font-weight: 700; text-wrap: balance; }
+h1 { font-size: clamp(2rem, 5vw, 4rem); line-height: 1.06; letter-spacing: -.045em; }
+h2 { font-size: clamp(1.625rem, 3vw, 2.375rem); letter-spacing: -.035em; }
+h3 { font-size: 1.125rem; letter-spacing: -.02em; }
+.hero, .intro { padding-bottom: var(--reading-gap); }
+.eyebrow, .index, .workstream-code {
+  margin: 0 0 .75rem;
+  color: var(--factory-green);
+  font: 650 .75rem/1.5 var(--factory-mono);
+  letter-spacing: .075em;
+  text-transform: uppercase;
+}
+.lead {
+  max-width: 62ch;
+  margin: 1rem 0 0;
+  color: var(--factory-muted);
+  font-size: clamp(1rem, 1.7vw, 1.1875rem);
+  line-height: 1.55;
+}
+p, li, dd { line-height: 1.6; }
+code { font: .9em var(--factory-mono); overflow-wrap: anywhere; }
+summary { min-height: 44px; cursor: pointer; font-weight: 650; }
+
+@media (max-width: 39rem) {
+  .masthead-actions { flex-basis: 100%; font-size: .8125rem; }
+  .masthead-actions > a { justify-content: center; min-width: 44px; }
+  .locale-switch, .locales { margin-inline-start: auto; }
+  /* Match the atlas and guide switch while leaving both translations visible without JS. */
+  [data-localized] .locales a[aria-current] { display: none; }
+}

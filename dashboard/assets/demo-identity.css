@@ -1,15 +1,41 @@
 /* SPDX-License-Identifier: MIT */
+@font-face {
+  font-family: "Geist";
+  src: url("../companion/fonts/Geist-Variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../companion/fonts/GeistMono-Variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 /* Shared wayfinding. Keep the local controls and the return to the floor together. */
 :root {
   --factory-night: #121915;
   --factory-lime: #def584;
   --factory-text: #f4f8f3;
-  --factory-face: "Segoe UI", system-ui, sans-serif;
+  --factory-face: "Geist", system-ui, "Segoe UI", sans-serif;
+  --factory-mono: "Geist Mono", ui-monospace, monospace;
+  --factory-ink: #17221b;
+  --factory-muted: #506158;
+  --factory-paper: #f2f5ef;
+  --factory-surface: #fff;
+  --factory-line: #d2dcd3;
+  --factory-green: #176044;
+  --factory-soft: #e2efe5;
+  --factory-radius: 10px;
+  --factory-focus: #136747;
 }
 .factory-bar {
   background: var(--factory-night);
   color: var(--factory-text);
-  border-bottom: 1px solid #49534d;
+  border-bottom: 1px solid #435149;
   font-family: var(--factory-face);
 }
 .factory-bar .factory-name {
@@ -45,4 +71,21 @@
 @media (max-width: 24rem) {
   .factory-bar .factory-name { font-size: .96rem; gap: .4rem; }
   .factory-bar .top-links a { padding-inline: .1rem; }
+}
+
+.factory-bar :where(button, select, a) {
+  font-family: var(--factory-face);
+  min-block-size: 44px;
+  touch-action: manipulation;
+}
+.factory-bar :where(a, button)[aria-current="page"] {
+  color: var(--factory-lime);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: .38em;
+}
+.factory-bar :where(button,select):hover { border-color: var(--factory-lime) }
+@media (forced-colors: active) {
+  .factory-name::before { background: CanvasText; forced-color-adjust: none }
+  .factory-bar :focus-visible { outline-color: Highlight }
 }

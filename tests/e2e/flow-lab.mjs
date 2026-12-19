@@ -6,6 +6,8 @@ import { join } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const files = new Map([
   ['/assets/demo-identity.css', 'text/css'],
+  ['/companion/fonts/Geist-Variable.woff2', 'font/woff2'],
+  ['/companion/fonts/GeistMono-Variable.woff2', 'font/woff2'],
   ['/flow-lab.html', 'text/html'], ['/flow-lab.css', 'text/css'],
   ['/flow-lab.js', 'application/javascript'], ['/flow-sim.js', 'application/javascript'],
 ]);
@@ -25,9 +27,10 @@ try {
       const pathname = new URL(route.request().url()).pathname;
       const type = files.get(pathname);
       if (!type) return route.fulfill({ status: 404 });
-      const base = pathname.startsWith('/assets/') ? '../../dashboard' : '../../dashboard/docs';
+      const base = pathname.startsWith('/assets/') || pathname.startsWith('/companion/fonts/')
+        ? '../../dashboard' : '../../dashboard/docs';
       const body = await readFile(new URL(base + pathname, import.meta.url));
-      return route.fulfill({ contentType: type + '; charset=utf-8', body });
+      return route.fulfill({ contentType: type.startsWith('font/') ? type : type + '; charset=utf-8', body });
     });
     return page;
   }
@@ -39,6 +42,10 @@ try {
 
   await page.goto(url);
   assert.equal(await page.locator('#outcome').textContent(), 'Lot livré');
+  assert.equal(await page.evaluate(async () => {
+    const families = await Promise.all([document.fonts.load('400 16px "Geist"'), document.fonts.load('650 14px "Geist Mono"')]);
+    return families.every(faces => faces.length > 0 && faces.every(face => face.status === 'loaded'));
+  }), true);
   assert.match(await page.locator('#model-split').textContent(), /100 distante/);
   await page.getByRole('button', { name: 'Simuler le lot' }).click();
   assert.equal(await page.locator('#history-list li').count(), 1);
@@ -82,8 +89,17 @@ try {
   assert.deepEqual(await comparisonCells(page, 'Coût pour 1 000 demandes livrées'), ['N/D', 'N/D', 'N/D']);
   assert.deepEqual(errors, []);
   assert.ok(requests.some(request => new URL(request).pathname === '/assets/demo-identity.css'));
-  assert.ok(requests.length >= 5);
+  assert.ok(requests.some(request => new URL(request).pathname === '/companion/fonts/Geist-Variable.woff2'));
+  assert.ok(requests.some(request => new URL(request).pathname === '/companion/fonts/GeistMono-Variable.woff2'));
   assert.ok(requests.every(request => new URL(request).origin === origin && files.has(new URL(request).pathname)));
+
+  const compact = await labPage({ viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true });
+  await compact.goto(url);
+  await compact.evaluate(async () => { await document.fonts.ready; });
+  assert.equal(await compact.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await compact.getByRole('link', { name: /Tester un scénario/ }).tap();
+  assert.equal(new URL(compact.url()).hash, '#injection');
+  await compact.close();
 
   const mobile = await labPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await mobile.goto(url);

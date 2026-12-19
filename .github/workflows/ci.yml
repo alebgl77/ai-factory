@@ -322,6 +322,8 @@ jobs:
         run: |
           npm ci --prefix tests/e2e --ignore-scripts --no-audit --no-fund
           tests/e2e/node_modules/.bin/playwright install --with-deps chromium
+      - name: Shared interface, localization and keyboard navigation
+        run: node tests/e2e/design.mjs
       - name: file:// mode with the embedded demo snapshot
         env:
           THREE_VENDOR_DIR: ${{ github.workspace }}/tests/e2e/node_modules/three

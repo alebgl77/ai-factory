@@ -113,7 +113,12 @@
   const show = (id, visible) => { byId(id).hidden = !visible; };
   const setText = (id, value) => { byId(id).textContent = String(value ?? ''); };
   const current = () => cases.find(item => item.id === selectedId);
-  const caseStatus = item => t(item.reconciliation_required === true ? 'reconciliationRequired' : item.status);
+  const renderCaseStatus = (node, item) => {
+    // A recorded receipt can coexist with a pending ERP reconciliation.
+    const status = item.reconciliation_required === true ? 'reconciliationRequired' : item.status;
+    node.dataset.status = status;
+    node.textContent = t(status);
+  };
   const canDecide = item => capabilities.can_decide === true && item.can_decide !== false &&
     item.reconciliation_required !== true && ['waiting_review', 'applying'].includes(item.status);
 
@@ -201,13 +206,13 @@
       heading.textContent = item.title;
       meta.textContent = `${item.id} · ${t(item.kind)}`;
       status.className = 'case-list-status';
-      status.dataset.status = item.status;
-      status.textContent = caseStatus(item);
+      renderCaseStatus(status, item);
       button.append(meta, heading, status);
       entry.append(button);
       list.append(entry);
     }
-    setText('queue-count', cases.filter(item => ['waiting_review', 'applying'].includes(item.status)).length);
+    setText('queue-count', cases.filter(item =>
+      item.reconciliation_required === true || ['waiting_review', 'applying'].includes(item.status)).length);
     show('empty', cases.length === 0);
     setText('empty', t(mode === 'loading' ? 'loading' : mode === 'unavailable' ? 'unavailable' : 'noCases'));
   }
@@ -236,8 +241,7 @@
     }
     setText('case-label', `${item.id} · ${t(item.kind)}`);
     setText('case-title', item.title);
-    setText('case-status', caseStatus(item));
-    byId('case-status').dataset.status = item.status;
+    renderCaseStatus(byId('case-status'), item);
     setText('case-revision', `${t('revision')} ${item.revision} · ${t('priority')} ${item.priority ?? '—'}`);
     setText('case-reason', item.reason);
     show('action', Boolean(item.action));
