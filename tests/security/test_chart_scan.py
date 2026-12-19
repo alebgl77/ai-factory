@@ -20,10 +20,10 @@ class ChartScanTests(unittest.TestCase):
                 audit({"Results": entries})
 
     def test_report_with_passed_checks(self):
-        self.assertEqual(audit({"Results": [result(), result("service")]}), 1)
+        self.assertEqual(audit({"Results": [result(), result("service")]}), (1, []))
 
     def test_severity_gate_includes_other_resources(self):
         for severity in ("HIGH", "CRITICAL"):
             with self.subTest(severity=severity), self.assertRaisesRegex(ValueError, "KSV001"):
                 audit({"Results": [result(), result("ingress", "FAIL", severity)]})
-        self.assertEqual(audit({"Results": [result(status="FAIL", severity="LOW")]}), 1)
+        self.assertEqual(audit({"Results": [result(status="FAIL", severity="LOW")]}), (1, ["KSV001"]))

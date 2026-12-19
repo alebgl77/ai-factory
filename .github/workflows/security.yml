@@ -145,14 +145,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Assemble shared assets for the Helm scanner
-        # The source templates refuse to render until these files exist. Only
-        # populate the disposable checkout used by the repository scans.
-        run: |
-          python3 scripts/package_helm.py "$RUNNER_TEMP/chart"
-          assets=deploy/helm/ai-factory/assets
-          mkdir "$assets"
-          cp -R "$RUNNER_TEMP/chart/ai-factory/assets/." "$assets/"
       - name: Scan (SARIF, every severity)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -184,7 +176,9 @@ jobs:
       - name: Require Trivy results for the demo and private deployments
         # A skipped Helm chart can return success. Check the actual Kubernetes
         # workload for each profile independently of the source scan.
+        shell: bash
         run: |
+          python3 scripts/package_helm.py "$RUNNER_TEMP/chart"
           bash .github/scripts/install_kubernetes_tools.sh "$RUNNER_TEMP/kube-tools" helm
           for profile in demo private; do
             values=()
@@ -192,10 +186,14 @@ jobs:
             output="$RUNNER_TEMP/rendered-$profile"
             "$RUNNER_TEMP/kube-tools/helm" template factory "$RUNNER_TEMP/chart/ai-factory" \
               "${values[@]}" --output-dir "$output"
+            if ! grep -Eq "^[[:space:]]+factory[.]ai/profile: \"$profile\"$" "$output/ai-factory/templates/deployment.yaml"; then
+              echo "::error::Rendered workload does not match the $profile profile"
+              exit 1
+            fi
             report="$RUNNER_TEMP/trivy-$profile.json"
             trivy config --misconfig-scanners kubernetes --include-non-failures \
               --cache-dir "$GITHUB_WORKSPACE/.cache/trivy" --format json --output "$report" "$output"
-            python3 scripts/check_chart_scan.py "$report" "$profile"
+            python3 scripts/check_chart_scan.py "$report" "$profile" | tee -a "$GITHUB_STEP_SUMMARY"
           done
 
   images:
