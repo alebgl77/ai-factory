@@ -26,7 +26,7 @@ from tests.test_portfolio import (
     BINDINGS, GLOBAL, GROUPS, OPS_MANAGER, PORTFOLIO, PORTFOLIO_ROLES, REL, REL_AGENT, REL_ARCHITECT,
     REL_MANAGER, REL_RESEARCH, assign, command, delegate, project, snapshot, task,
 )
-from tests.test_security import TRUSTED_PEER
+from tests.test_security import TRUSTED_PEER, who
 
 KEY = "sk-fixture-runner-1234567890"
 MASTER = "sk-fixture-master-1234567890"
@@ -52,7 +52,7 @@ def setup(tmp_path):
     clock = [NOW]
 
     def config_for(mode="autonomous"):
-        policy = policy_file(tmp_path, groups=GROUPS, portfolio_roles=PORTFOLIO_ROLES,
+        policy = policy_file(tmp_path, groups=GROUPS, portfolio_roles=PORTFOLIO_ROLES, people={REL: ["p01"]},
                              portfolio_agents=BINDINGS, portfolio_autonomy={
                                  REL: {"read_only": "autonomous", "prepare": mode},
                              })
@@ -129,6 +129,48 @@ def test_lifespan_executes_and_projects_a_bound_child_only(setup, monkeypatch):
     assert body["model"] == "chat-sensitive" and body["metadata"] == {"usecase": "uc-02"}
     assert body["max_tokens"] == MAX_TOKENS
     assert json.loads(body["messages"][1]["content"]) == {"title": child["title"], "description": child["description"]}
+
+
+def test_employee_parent_can_delegate_to_local_runner_and_keep_responsibility(setup):
+    build, _, _ = setup
+    api = build(lambda _: completion())
+    alice = who("alice", "relation-lead")
+    root = task(api, 1, project(api, unit=REL), REL)
+    root = assign(api, root, REL_MANAGER, "employee", "p01")
+    root = command(api, root, alice, "start")
+    result = delegate(api, root, alice, 2)
+    assert result["task"]["runner_managed"]
+    assert asyncio.run(api.app.state.portfolio_engine.run_once())
+    child = row(api, result["task"]["id"], alice)
+    assert child["status"] == "done" and child["runner_result"] == WORK
+    assert command(api, result["parent"], alice, "submit")["status"] == "done"
+
+
+def test_human_takeover_fences_in_flight_child_and_preserves_a_new_claim(setup):
+    build, _, _ = setup
+    api = build(lambda _: completion())
+    engine = api.app.state.portfolio_engine
+    parent, child = queue(api)
+    other = delegate(api, parent, REL_MANAGER, 3, mode="manual", agent_id="ag-support-research")
+    running = engine._select()
+    assert running is not None
+    paused = command(api, other["parent"], REL_MANAGER, "pause", reason="manual_review")
+    for delegated in (child, other["task"]):
+        state = row(api, delegated["id"])
+        assert state["status"] == "blocked" and state["supervisor_pause"] == "manual_review"
+        command(api, state, REL_MANAGER, "resume", 409)
+        command(api, state, REL_MANAGER, "takeover", 409, assignee={"kind": "employee", "id": "p01"})
+    assert engine._select() is None
+    taken = command(api, paused, REL_MANAGER, "takeover", assignee={"kind": "employee", "id": "p01"})
+    command(api, taken, who("alice", "relation-lead"), "start")
+    command(api, row(api, running.task["id"]), REL_MANAGER, "resume")
+    current = engine._select()
+    assert current is not None and current.attempt != running.attempt
+    engine._complete(running, "Discard me", {"input": 1, "output": 1}, None)
+    state = row(api, running.task["id"])
+    assert state["status"] == "in_progress" and state["runner_result"] is None
+    engine._complete(current, WORK, {"input": 3, "output": 4}, None)
+    assert row(api, current.task["id"])["runner_result"] == WORK
 
 
 def test_single_claim_grant_and_technical_review(setup):

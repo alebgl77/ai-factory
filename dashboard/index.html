@@ -31,6 +31,7 @@
 </script>
 <link rel="stylesheet" href="assets/demo-identity.css">
 <link rel="stylesheet" href="assets/factory-dashboard.css">
+<link rel="stylesheet" href="assets/portfolio-handoff.css">
 <script type="importmap">
 {
   "imports": {
@@ -3769,7 +3770,7 @@ function preparePortfolio() {
 const currentPortfolio = (view, request) => consoleKey === 'portfolio' && portfolioView === view &&
   view.pending === request && view.source === portfolioSource() && view.scope === portfolioScope() && view.language === language;
 function resetPortfolioSelection(view) {
-  view.filters = {}; view.selected = ''; view.editor = null; view.message = null; view.expanded.clear(); view.usageExpanded = false; view.pages = 1;
+  view.detailReturn = ''; view.filters = {}; view.selected = ''; view.editor = null; view.message = null; view.expanded.clear(); view.usageExpanded = false; view.pages = 1;
 }
 async function readPortfolio(view, cursor) {
   const request = {}; view.pending = request;
@@ -3811,7 +3812,11 @@ async function readPortfolio(view, cursor) {
   }
   const restoreDetailFocus = data && view.selected && document.activeElement?.matches('[data-portfolio-detail]');
   renderConsole();
-  if (restoreDetailFocus) $('cBody').querySelector('[data-portfolio-detail]')?.focus({ preventScroll: true });
+  if (view.detailReturn && view.detailReturn === view.selected && data &&
+      (document.activeElement === document.body || $('cBody').contains(document.activeElement))) {
+    $('cBody').querySelector('[data-portfolio-detail]')?.focus();
+  } else if (restoreDetailFocus) $('cBody').querySelector('[data-portfolio-detail]')?.focus({ preventScroll: true });
+  view.detailReturn = '';
 }
 function reloadPortfolio(view) {
   view.data = null; view.status = 'loading'; view.pending = null; view.pages = 1; renderConsole();
@@ -3833,6 +3838,13 @@ function portfolioChoice(raw) {
 function portfolioAction(raw) {
   const view = portfolioView;
   if (!view || view.pending) return;
+  if (raw.startsWith('inspect:') && view.source === 'demo') {
+    const id = raw.slice(8);
+    if (!view.data?.tasks.some(row => row.id === id)) return;
+    if (view.selected === id) $('cBody').querySelector('[data-portfolio-detail]')?.focus();
+    else portfolioChoice('task:' + id);
+    return;
+  }
   if (raw === 'retry' && view.source === 'api') { reloadPortfolio(view); return; }
   if (raw === 'more' && view.source === 'api' && view.data?.next_cursor) {
     void readPortfolio(view, view.data.next_cursor); return;
@@ -3848,7 +3860,7 @@ function portfolioAction(raw) {
       const row = data.tasks.find(task => task.id === key);
       if (!row || !(name === 'delegate' ? engine.delegationOptions(data, row, view.source === 'demo').modes.length
         : engine.commands(data, row, view.source === 'demo').includes(name))) return;
-      if (!['assign', 'submit', 'delegate', 'report_usage'].includes(name)) {
+      if (!['assign', 'submit', 'delegate', 'report_usage', 'pause', 'takeover'].includes(name)) {
         void writePortfolio(view, { collection: 'tasks', key, action: name, method: 'POST', body: { revision: row.revision, action: name } });
         return;
       }
@@ -3863,18 +3875,22 @@ function portfolioAction(raw) {
   }
   renderConsole();
   if (view.editor) $('cBody').querySelector('[data-portfolio-field]')?.focus();
+  else if (raw === 'cancel' && view.selected) $('cBody').querySelector('[data-portfolio-detail]')?.focus();
 }
 async function writePortfolio(view, change) {
   if (!change || view.pending) {
     view.message = portfolioInvalid; renderConsole(); return;
   }
+  const followDetail = view.selected === change.key && ['delegate', 'pause', 'resume', 'takeover'].includes(change.action);
   if (view.source === 'demo') {
     if (window.FactoryPortfolio.applyDemo(view.data, change)) {
       if (change.action === 'delegate') view.expanded.add(change.key);
       view.editor = null; view.message = ['Demo change recorded in this tab.', 'Modification de démo consignée dans cet onglet.'];
     }
     else view.message = portfolioInvalid;
-    renderConsole(); return;
+    renderConsole();
+    if (followDetail && !view.editor) $('cBody').querySelector('[data-portfolio-detail]')?.focus();
+    return;
   }
   if (view.source !== 'api') return;
   const request = {}; view.pending = request; renderConsole();
@@ -3884,6 +3900,7 @@ async function writePortfolio(view, change) {
   view.pending = null;
   if (response.ok || [404, 409].includes(response.status)) {
     if (response.ok && change.action === 'delegate') view.expanded.add(change.key);
+    if (response.ok && followDetail) view.detailReturn = change.key;
     view.editor = null;
     view.message = response.ok ? ['Change recorded.', 'Modification consignée.'] : portfolioConflict;
     reloadPortfolio(view);

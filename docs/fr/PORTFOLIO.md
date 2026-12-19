@@ -42,7 +42,16 @@ Une tâche technique soumise passe en revue auprès d’un architecte distinct. 
 
 Si l’évaluation d’un agent est révoquée, l’agent perd l’accès à ses affectations dans le portefeuille. Le manager de sa BU peut mettre la tâche en cours en état bloqué puis l’attribuer à un agent éligible selon la politique de la BU.
 
-Pour lancer une sous-tâche, le manager peut choisir un agent éligible distinct ou utiliser la sélection automatique. Celle-ci privilégie le même cas d’usage, puis l’agent ayant le moins de sous-tâches sur ce parent, puis son identifiant. L’agent affecté au parent peut demander la sélection automatique si le mode de la sous-tâche est autonome. Le parent doit être en cours. Ses sous-tâches restent dans la même BU et le même projet, avec un niveau de délégation et quatre sous-tâches au maximum pendant toute la vie du parent, annulations comprises. Une sous-tâche hérite de la revue technique et peut produire de la lecture ou de la préparation. La soumission du parent attend que chaque sous-tâche soit terminée ou annulée.
+## Déléguer et reprendre la main
+
+Une personne conserve sa tâche en cours et peut déléguer une préparation à un agent de son unité. Si le projet précise un cas d’usage, l’agent doit y correspondre. Le manager peut désigner l’agent. La personne ou l’agent chargé du parent peut demander une sélection automatique si la politique autorise le travail autonome. Le serveur tient compte de la disponibilité du moteur, du cas d’usage, de la charge sur ce parent et de l’identifiant. Une tâche reprise à un agent ne devient pas un nouveau parent de délégation.
+
+Un seul niveau et quatre sous-tâches par parent, annulations comprises. Chaque sous-tâche reste dans le projet et la BU, hérite de la revue technique et se limite à la lecture ou la préparation. Terminez ou annulez les sous-tâches avant de soumettre le parent.
+
+Le manager de la BU peut suspendre un agent en cours avec un motif. Les sous-tâches agent prêtes ou en cours sont aussi suspendues. La suspension invalide les anciens résultats en vol. Elle n’annule pas une opération externe déjà envoyée. Vérifiez le système cible avant toute nouvelle action.
+
+- Relancez le parent, puis chaque sous-tâche suspendue séparément. Renouvelez les autorisations de démarrage requises.
+- Pour reprendre une tâche bloquée, choisissez une personne de l’unité. La reprise d’une sous-tâche exige un parent attribué à une personne. Les preuves et compteurs de l’agent restent visibles dans l’historique de reprise. La personne doit fournir une nouvelle référence de preuve. Les contrôles techniques et le passage au Workbench pour les tâches sensibles restent obligatoires.
 
 ## Moteur intégré
 

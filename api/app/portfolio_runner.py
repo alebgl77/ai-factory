@@ -38,10 +38,13 @@ _QUEUE_FILTER = f"""
     JOIN json_each(?) AS rule ON task.assignee_id = json_extract(rule.value, '$[0]')
       AND task.unit = json_extract(rule.value, '$[1]')
       AND json_extract(task.payload, '$.execution') = json_extract(rule.value, '$[2]')
-    JOIN json_each(?) AS eligible_parent ON eligible_parent.key = parent.assignee_id
-      AND eligible_parent.value = parent.unit
+    JOIN json_each(?) AS eligible_parent ON json_extract(eligible_parent.value, '$[0]') = parent.assignee_kind
+      AND json_extract(eligible_parent.value, '$[1]') = parent.assignee_id
+      AND json_extract(eligible_parent.value, '$[2]') = parent.unit
     WHERE task.assignee_kind = 'agent' AND task.status = 'ready'
-      AND parent.assignee_kind = 'agent' AND parent.status = 'in_progress'
+      AND parent.status = 'in_progress'
+      AND (json_extract(task.payload, '$.required_usecase_id') IS NULL
+           OR json_extract(task.payload, '$.required_usecase_id') = json_extract(rule.value, '$[5]'))
       AND ({_LATEST_START}) IS NOT NULL
       AND json_extract(parent.payload, '$.execution') IN (SELECT value FROM json_each(rule.value, '$[4]'))
       AND NOT EXISTS (SELECT 1 FROM portfolio_runner_claims WHERE task_id = task.id)
@@ -178,6 +181,15 @@ class PortfolioEngine:
     def managed_agents(self) -> frozenset[str]:
         return frozenset(self.bindings)
 
+    def _active_parents(self, active_agents: dict[str, str]) -> set[tuple[str, str, str]]:
+        policy = self.service.bu_policy
+        assert policy is not None
+        profiles = {row["id"] for row in self.service.config.get()["profiles"].get("people", ())}
+        active = {("agent", name, unit) for name, unit in active_agents.items() if unit}
+        active.update(("employee", person, unit) for unit, people in policy.people.items()
+                      for person in people if person in profiles)
+        return active
+
     def local_bindings_by_unit(self, eligible: frozenset[str]) -> dict[str, _Binding]:
         by_unit: dict[str, _Binding] = {}
         for agent_id in sorted(self.bindings.keys() & eligible):
@@ -202,15 +214,15 @@ class PortfolioEngine:
                       ) -> tuple[str, str, str] | None:
         # Scope by bound agent and expected BU before parsing task content. A
         # pending grant is usable only in this process and policy generation.
-        parent_modes = ("read_only", "prepare")
+        parent_modes = ("human", "read_only", "prepare")
         if self.service.settings.workbench_mode == "portfolio":
             parent_modes += ("sensitive",)
         rules = [(binding.agent_id, binding.unit, mode, self._autonomy(binding.unit, mode),
                   [parent_mode for parent_mode in parent_modes
-                   if self._autonomy(binding.unit, parent_mode) != "blocked"])
+                   if self._autonomy(binding.unit, parent_mode) != "blocked"], binding.usecase_id)
                  for binding in bindings.values() for mode in ("read_only", "prepare")
                  if self._autonomy(binding.unit, mode) != "blocked"]
-        return (_encode(rules), _encode(active_agents), self.generation) if rules else None
+        return (_encode(rules), _encode(sorted(self._active_parents(active_agents))), self.generation) if rules else None
 
     def oldest_queue_age_seconds(self) -> float | None:
         """Seconds since the oldest claimable task's last update, or zero for an empty queue."""
@@ -294,8 +306,9 @@ class PortfolioEngine:
             parent = self.store._task(db, current["parent_task_id"], self.generation)
             started = db.execute(f"SELECT ({_LATEST_START}) FROM tasks AS parent WHERE id = ?",
                                  (parent["id"],)).fetchone()[0]
+            identity = ((parent["assignee"] or {}).get("kind"), row["parent_agent_id"], current["unit"])
             if (active_agents.get(agent_id) != current["unit"] or parent["status"] != "in_progress"
-                    or active_agents.get(row["parent_agent_id"]) != current["unit"]
+                    or identity not in self._active_parents(active_agents)
                     or (parent["assignee"] or {}).get("id") != row["parent_agent_id"]
                     or started != row["parent_start_revision"]
                     or (parent["execution"] == "sensitive" and self.service.settings.workbench_mode != "portfolio")):

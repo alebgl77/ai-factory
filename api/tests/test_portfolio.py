@@ -322,6 +322,206 @@ def test_agent_binding_autonomy_and_policy_restart(tmp_path):
     assert api.get("/api/v1/workbench/cases", headers=REL_AGENT).status_code == 403
 
 
+def test_employee_leads_preparation_and_cannot_bypass_start_policy(tmp_path):
+    api = make_client(tmp_path)
+    parent = task(api, 10, project(api))
+    parent = assign(api, parent, OPS_MANAGER, "employee", "p01")
+    parent = command(api, parent, OPS_PERSON, "start")
+    assert snapshot(api, OPS_PERSON)["capabilities"]["hybrid_tasks"] is True
+    assert delegate(api, parent, OPS_PERSON, 11, 403)["detail"] == "portfolio_start_requires_review"
+    delegate(api, parent, OPS_PERSON, 11, 403, mode="manual", agent_id="ag-doc-research")
+    delegate(api, parent, OPS_AGENT, 11, 404)
+    delegated = delegate(api, parent, OPS_MANAGER, 11, mode="manual", agent_id="ag-doc-research")
+    child, parent = delegated["task"], delegated["parent"]
+    assert child["execution"] == "prepare" and child["required_usecase_id"] == "uc-01"
+    assert parent["assignee"] == {"kind": "employee", "id": "p01"}
+    assert parent["delegated_count"] == parent["open_delegations"] == 1
+    assert {row["id"] for row in snapshot(api, OPS_PERSON)["tasks"]} == {parent["id"], child["id"]}
+    assert [row["id"] for row in snapshot(api, OPS_AGENT)["tasks"]] == [child["id"]]
+    command(api, parent, OPS_PERSON, "submit", 409)
+    command(api, child, OPS_AGENT, "start", 403)
+    child = command(api, child, OPS_MANAGER, "authorize_start")
+    child = command(api, child, OPS_AGENT, "start")
+    command(api, child, OPS_AGENT, "submit")
+    current = next(item for item in snapshot(api, OPS_PERSON)["tasks"] if item["id"] == parent["id"])
+    assert current["open_delegations"] == 0 and current["delegated_count"] == 1
+    assert command(api, parent, OPS_PERSON, "submit")["status"] == "done"
+
+
+def test_employee_automatic_delegation_without_manager_or_roster_access(tmp_path):
+    api = make_client(tmp_path, portfolio_autonomy={OPS: {"prepare": "autonomous"}})
+    parent = assign(api, task(api, 10, project(api)), OPS_MANAGER, "employee", "p01")
+    parent = command(api, parent, OPS_PERSON, "start")
+    delegated = delegate(api, parent, OPS_PERSON, 11)
+    view = snapshot(api, OPS_PERSON)
+    assert not view["agents"] and not view["capabilities"]["roles_by_unit"]
+    assert {row["id"] for row in view["tasks"]} == {parent["id"], delegated["task"]["id"]}
+    active = command(api, delegated["task"], OPS_AGENT, "start")
+    # The parent assignee can monitor the child but has no command scope on it.
+    command(api, active, OPS_PERSON, "pause", 404, reason="unresponsive")
+    paused = command(api, active, OPS_MANAGER, "pause", reason="unresponsive")
+    taken = command(api, paused, OPS_MANAGER, "takeover", assignee={"kind": "employee", "id": "p02"})
+    assert not snapshot(api, OPS_AGENT)["tasks"]
+    colleague = who("bob", "ops")
+    active = command(api, taken, colleague, "start")
+    blocked = command(api, delegated["parent"], OPS_PERSON, "block")
+    [child] = snapshot(api, colleague)["tasks"]
+    assert child["status"] == "blocked" and not child.get("supervisor_pause")
+    ready = command(api, blocked, OPS_PERSON, "unblock")
+    parent = command(api, ready, OPS_PERSON, "start")
+    evidence = [{"kind": "work", "label": "Answer", "ref": "R1"}]
+    assert command(api, active, colleague, "submit", 409, evidence=evidence)["detail"] == "revision_conflict"
+    ready = command(api, child, colleague, "unblock")
+    restarted = command(api, ready, colleague, "start")
+    command(api, restarted, colleague, "submit", evidence=evidence)
+    assert command(api, parent, OPS_PERSON, "submit")["status"] == "done"
+
+
+def test_employee_automatic_delegation_follows_project_case_and_unit(tmp_path):
+    api = make_client(tmp_path, people={REL: ["p01"]}, portfolio_autonomy={REL: {"prepare": "autonomous"}})
+    alice = who("alice", "relation-lead")
+    parent = task(api, 10, project(api, unit=REL), REL)
+    parent = assign(api, parent, REL_MANAGER, "employee", "p01")
+    parent = command(api, parent, alice, "start")
+    delegate(api, parent, REL_MANAGER, 11, 422, mode="manual", agent_id="ag-triage")
+    delegate(api, parent, OPS_MANAGER, 11, 404)
+    first = delegate(api, parent, alice, 11)
+    second = delegate(api, first["parent"], alice, 12)
+    assert {first["task"]["assignee"]["id"], second["task"]["assignee"]["id"]} == {
+        "ag-support-supervisor", "ag-support-research",
+    }
+    assign(api, first["task"], REL_MANAGER, "agent", "ag-triage", 422)
+    assert delegate(api, parent, alice, 13, 409)["detail"] == "revision_conflict"
+
+
+def test_parent_block_invalidates_external_work_through_reassignment(tmp_path):
+    api = make_client(tmp_path)
+    parent = assign(api, task(api, 10, project(api)), OPS_MANAGER, "employee", "p01")
+    parent = command(api, parent, OPS_PERSON, "start")
+    delegated = delegate(api, parent, OPS_MANAGER, 11)
+    granted = command(api, delegated["task"], OPS_MANAGER, "authorize_start")
+    active = command(api, granted, OPS_AGENT, "start")
+    pending = delegate(api, delegated["parent"], OPS_MANAGER, 12)
+    blocked = command(api, pending["parent"], OPS_PERSON, "block")
+
+    children = {item["id"]: item for item in snapshot(api, OPS_AGENT)["tasks"]}
+    stopped = children[active["id"]]
+    assert stopped["status"] == "blocked" and not stopped.get("supervisor_pause")
+    assert stopped["history"][0]["action"] == "block"
+    assert children[pending["task"]["id"]]["status"] == "ready"
+    ready = command(api, stopped, OPS_AGENT, "unblock")
+    command(api, ready, OPS_AGENT, "start", 403)
+    granted = command(api, ready, OPS_MANAGER, "authorize_start")
+    assert command(api, granted, OPS_AGENT, "start", 409)["detail"] == "parent_not_running"
+
+    next_owner = assign(api, blocked, OPS_MANAGER, "employee", "p02")
+    command(api, next_owner, who("bob", "ops"), "start")
+    assert command(api, active, OPS_AGENT, "submit", 409)["detail"] == "revision_conflict"
+    command(api, active, OPS_AGENT, "report_usage", 409, tokens={"input": 1, "output": 1})
+    restarted = command(api, granted, OPS_AGENT, "start")
+    assert restarted["tokens"] is None
+    assert command(api, restarted, OPS_AGENT, "submit")["status"] == "done"
+
+
+def test_supervisor_pause_is_distinct_from_agent_block_and_clears_grants(tmp_path):
+    api = make_client(tmp_path)
+    pending = task(api, 10, project(api), execution="prepare")
+    ready = assign(api, pending, OPS_MANAGER, "agent", "ag-doc-research")
+    authorized = command(api, ready, OPS_MANAGER, "authorize_start")
+    active = command(api, authorized, OPS_AGENT, "start")
+    command(api, active, OPS_MANAGER, "pause", 422)
+    command(api, active, OPS_MANAGER, "pause", 422, reason="free text")
+    command(api, active, OPS_AGENT, "pause", 403, reason="unresponsive")
+    command(api, active, OPS_LEAD, "pause", 403, reason="unresponsive")
+    command(api, active, REL_MANAGER, "pause", 404, reason="unresponsive")
+    command(api, active, OPS_MANAGER, "takeover", 409, assignee={"kind": "employee", "id": "p01"})
+    paused = command(api, active, OPS_MANAGER, "pause", reason="unresponsive")
+    assert paused["status"] == "blocked" and paused["supervisor_pause"] == "unresponsive"
+    command(api, paused, OPS_AGENT, "unblock", 409)
+    command(api, paused, OPS_AGENT, "resume", 403)
+    assign(api, paused, OPS_MANAGER, "agent", "ag-doc-research", 409)
+    command(api, paused, OPS_MANAGER, "resume", 422, reason="evidence_gap")
+    ready = command(api, paused, OPS_MANAGER, "resume")
+    assert not ready["start_authorized"] and not ready["supervisor_pause"]
+    assert ready["last_pause"] == {"revision": paused["revision"], "reason": "unresponsive"}
+    command(api, ready, OPS_AGENT, "start", 403)
+    authorized = command(api, ready, OPS_MANAGER, "authorize_start")
+    restarted = command(api, authorized, OPS_AGENT, "start")
+    assert command(api, active, OPS_AGENT, "submit", 409)["detail"] == "revision_conflict"
+    assert command(api, restarted, OPS_AGENT, "submit")["status"] == "done"
+
+
+def test_takeover_retains_lineage_and_requires_new_human_work(tmp_path):
+    api = make_client(tmp_path)
+    row = task(api, 10, project(api), execution="read_only", technical=True)
+    row = assign(api, row, OPS_MANAGER, "agent", "ag-doc-research")
+    row = command(api, row, OPS_AGENT, "start")
+    evidence = [{"kind": "work", "label": "Agent output", "ref": "R1"}]
+    row = command(api, row, OPS_AGENT, "submit", tokens={"input": 7, "output": 5}, evidence=evidence)
+    row = command(api, row, OPS_ARCHITECT, "request_changes")
+    row = command(api, row, OPS_AGENT, "start")
+    paused = command(api, row, OPS_MANAGER, "pause", reason="evidence_gap")
+    employee = {"kind": "employee", "id": "p01"}
+    command(api, paused, OPS_MANAGER, "takeover", 422, assignee={"kind": "employee", "id": "p07"})
+    command(api, paused, OPS_MANAGER, "takeover", 422, assignee=row["assignee"])
+    command(api, paused, OPS_ARCHITECT, "takeover", 403, assignee=employee)
+    taken = command(api, paused, OPS_MANAGER, "takeover", assignee=employee)
+    assert taken["takeover_from"]["tokens"]["total"] == 12 and taken["tokens"] is None
+    assert taken["takeover_from"]["evidence"] == evidence and taken["technical"]
+    assert [event["action"] for event in taken["history"][:2]] == ["takeover", "pause"]
+    assert taken["status"] == "ready" and taken["assignee"] == employee
+    assert not snapshot(api, OPS_AGENT)["tasks"]
+    command(api, row, OPS_AGENT, "submit", 404)
+    assign(api, taken, OPS_MANAGER, "agent", "ag-doc-research", 422)
+    active = command(api, taken, OPS_PERSON, "start")
+    command(api, active, OPS_PERSON, "submit", 422)
+    command(api, active, OPS_PERSON, "submit", 422, evidence=evidence)
+    reviewed = command(api, active, OPS_PERSON, "submit", evidence=[{**evidence[0], "ref": "R2"}])
+    assert reviewed["status"] == "review" and reviewed["takeover_from"]["evidence"] == evidence
+    command(api, reviewed, who("alice", "ops", "ops-architect"), "approve", 403)
+    changes = command(api, reviewed, OPS_ARCHITECT, "request_changes")
+    ready = assign(api, changes, OPS_MANAGER, "employee", "p01")
+    active = command(api, ready, OPS_PERSON, "start")
+    command(api, active, OPS_PERSON, "submit", 422, evidence=reviewed["evidence"])
+    reviewed = command(api, active, OPS_PERSON, "submit", evidence=[{**evidence[0], "ref": "R3"}])
+    ready = command(api, reviewed, OPS_ARCHITECT, "request_changes")
+    api = make_client(tmp_path)
+    active = command(api, ready, OPS_PERSON, "start")
+    recycled = [{"kind": "file", "label": "Relabelled", "ref": "R2"}, *reviewed["evidence"]]
+    denied = command(api, active, OPS_PERSON, "submit", 422, evidence=recycled)
+    assert denied["detail"] == "takeover_evidence_required"
+    reviewed = command(api, active, OPS_PERSON, "submit", evidence=[*recycled, {**evidence[0], "ref": "R4"}])
+    assert command(api, reviewed, OPS_ARCHITECT, "approve")["status"] == "done"
+
+
+def test_sensitive_takeover_still_requires_workbench(tmp_path):
+    api = make_client(tmp_path, mode="portfolio", portfolio_autonomy={OPS: {"sensitive": "autonomous"}})
+    row = task(api, 10, project(api), execution="sensitive")
+    row = assign(api, row, OPS_MANAGER, "agent", "ag-doc-research")
+    active = command(api, row, OPS_AGENT, "start")
+    blocked = command(api, active, OPS_AGENT, "block")
+    taken = command(api, blocked, OPS_MANAGER, "takeover", assignee={"kind": "employee", "id": "p01"})
+    assert taken["execution"] == "sensitive" and taken["workbench_required"]
+    human = command(api, taken, OPS_PERSON, "start")
+    submitted = command(api, human, OPS_PERSON, "submit",
+                        evidence=[{"kind": "work", "label": "Verified scope", "ref": "R2"}])
+    assert submitted["status"] == "workbench"
+    store = api.app.state.portfolio
+    [review] = store.pending_workbench_reviews(linked=False, after=0, limit=1)
+    store.bind_workbench_review(review, ("case", 1, "a" * 64))
+    [linked] = store.pending_workbench_reviews(linked=True, after=0, limit=1)
+    assert store.apply_workbench_receipt(linked, "request_changes", "2026-11-03T10:00:00+00:00")
+    [ready] = snapshot(api, OPS_PERSON)["tasks"]
+    assert ready["status"] == "ready" and ready["evidence"] == []
+    human = command(api, ready, OPS_PERSON, "start")
+    denied = command(api, human, OPS_PERSON, "submit", 422, evidence=submitted["evidence"])
+    assert denied["detail"] == "takeover_evidence_required"
+    assert store.pending_workbench_reviews(linked=False, after=0, limit=1) == []
+    fresh = command(api, human, OPS_PERSON, "submit",
+                    evidence=[{"kind": "work", "label": "Revised scope", "ref": "R3"}])
+    assert fresh["status"] == "workbench"
+
+
 def test_revoked_agent_loses_task_scope_and_manager_can_remediate(tmp_path, monkeypatch):
     api = make_client(tmp_path, portfolio_autonomy={REL: {"read_only": "autonomous"}})
     active = task(api, 20, project(api, 10, REL), REL, execution="read_only", technical=True)
