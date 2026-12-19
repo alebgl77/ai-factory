@@ -36,6 +36,26 @@ env:
   CAN_UPLOAD_SARIF: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
 jobs:
+  main-rules:
+    name: Effective main branch rules
+    # Mirrors and forks have their own repository policy.
+    if: github.repository == 'alebgl77/ai-factory'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Read active rules for main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/rules/branches/main?per_page=100" > "$RUNNER_TEMP/main-rules.json"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check protected branch requirements and check providers
+        run: python3 scripts/check_main_rules.py < "$RUNNER_TEMP/main-rules.json"
+
   pip-audit:
     name: Python dependencies (pip-audit)
     runs-on: ubuntu-latest
@@ -125,6 +145,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Assemble shared assets for the Helm scanner
+        # The source templates refuse to render until these files exist. Only
+        # populate the disposable checkout used by the repository scans.
+        run: |
+          python3 scripts/package_helm.py "$RUNNER_TEMP/chart"
+          assets=deploy/helm/ai-factory/assets
+          mkdir "$assets"
+          cp -R "$RUNNER_TEMP/chart/ai-factory/assets/." "$assets/"
       - name: Scan (SARIF, every severity)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -153,6 +181,22 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
           format: table
+      - name: Require Trivy results for the demo and private deployments
+        # A skipped Helm chart can return success. Check the actual Kubernetes
+        # workload for each profile independently of the source scan.
+        run: |
+          bash .github/scripts/install_kubernetes_tools.sh "$RUNNER_TEMP/kube-tools" helm
+          for profile in demo private; do
+            values=()
+            if [[ "$profile" == private ]]; then values=(-f tests/kubernetes/private-values.yaml); fi
+            output="$RUNNER_TEMP/rendered-$profile"
+            "$RUNNER_TEMP/kube-tools/helm" template factory "$RUNNER_TEMP/chart/ai-factory" \
+              "${values[@]}" --output-dir "$output"
+            report="$RUNNER_TEMP/trivy-$profile.json"
+            trivy config --misconfig-scanners kubernetes --include-non-failures \
+              --cache-dir "$GITHUB_WORKSPACE/.cache/trivy" --format json --output "$report" "$output"
+            python3 scripts/check_chart_scan.py "$report" "$profile"
+          done
 
   images:
     name: Image ${{ matrix.image }} (Trivy, SBOM)

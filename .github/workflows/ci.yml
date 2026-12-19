@@ -84,14 +84,19 @@ jobs:
 
   config:
     name: Configuration, snapshot and visual pack
-    # This required check also reports applicable stack, SSO and Kubernetes failures.
-    needs: [stack-changes, smoke, sso-e2e, kubernetes]
+    # Keep lint blocking even when the ruleset only names the aggregate check.
+    needs: [lint, stack-changes, smoke, sso-e2e, kubernetes]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
     steps:
+      - name: Require a successful lint run
+        if: ${{ always() && needs.lint.result != 'success' }}
+        run: |
+          echo "::error::Lint must pass before merging"
+          exit 1
       - name: Require applicable disposable deployment tests
         env:
           DETECTION_RESULT: ${{ needs.stack-changes.result }}
@@ -135,8 +140,8 @@ jobs:
         run: python scripts/build_snapshot.py --check
       - name: Visual pack pipeline
         run: python -m pytest -q tests/assets
-      - name: Production configuration preflight
-        run: python -m pytest -q tests/security/test_production_preflight.py
+      - name: Production preflight and security workflow tests
+        run: python -m pytest -q tests/security
       - name: Immutable release inventory and Compose overlay
         run: python -m pytest -q tests/deployment
 
