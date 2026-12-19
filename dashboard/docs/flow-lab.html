@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="description" content="Éditeur de topologies IA et simulation locale des flux synthétiques, des tokens et du routage.">
   <title>Laboratoire de flux IA · AI Factory</title>
   <link rel="stylesheet" href="./flow-lab.css">
@@ -16,7 +16,7 @@
   <header class="top factory-bar">
     <div class="shell top-row">
       <a class="brand factory-name" id="dashboard-link" href="../index.html?lang=fr">AI Factory</a>
-      <nav aria-label="Navigation du laboratoire" data-en-label="Lab navigation"><a href="#atelier" data-en="Topology">Topologie</a><a href="#injection" data-en="Injection">Injection</a><a href="#historique" data-en="History">Historique</a></nav>
+      <nav aria-label="Navigation du laboratoire" data-en-label="Lab navigation"><a href="#atelier" data-en="Topology">Topologie</a><a href="#injection" data-en="Simulation">Simulation</a><a href="#historique" data-en="History">Historique</a></nav>
       <span class="sealed"><span aria-hidden="true"></span> <span class="sealed-label" data-en="Offline">Hors réseau</span></span>
     </div>
   </header>
@@ -25,9 +25,7 @@
       <p class="eyebrow" data-en="Test bench / Synthetic scenarios">Banc d’essai / Scénarios synthétiques</p>
       <h1 id="titre-lab"><span data-en="AI Flow">Laboratoire de flux</span> <em data-en="Lab">IA</em></h1>
       <p data-en="Build a topology, inject a synthetic batch and follow its path. Compare routing, policy blocks, token counts and estimated costs.">Assemblez une topologie, injectez un lot fictif et suivez son trajet. Comparez le routage, les blocages, les tokens et le coût estimé.</p>
-      <ul class="meta">
-        <li data-en="01 · Build">01 · Construire</li><li data-en="02 · Inject">02 · Injecter</li><li data-en="03 · Compare">03 · Comparer</li>
-      </ul>
+      <a class="example-link" href="#injection" data-en="Test a scenario with the current topology ↓">Tester un scénario avec la topologie actuelle ↓</a>
     </section>
     <noscript><p class="notice">Le moteur de simulation a besoin de JavaScript. Il s’exécute dans cette page, sans connexion à des modèles ou à des services.</p></noscript>
 
@@ -46,6 +44,7 @@
           <div class="canvas-head">
             <h3 data-en="Canvas">Canevas</h3><span id="topology-count" class="mono"></span>
           </div>
+          <p class="pan-hint" data-en="Scroll sideways to see every node.">Faites défiler horizontalement pour voir tous les nœuds.</p>
           <div class="canvas-scroll" tabindex="0" role="region" aria-label="Canevas de topologie défilable" data-en-label="Scrollable topology canvas">
             <div class="canvas">
               <svg id="paths" viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -67,7 +66,7 @@
       <div class="panel connections">
         <div>
           <h3 data-en="Connect nodes">Relier les nœuds</h3>
-          <p data-en="The controls support keyboard navigation.">Les contrôles sont utilisables au clavier.</p>
+          <p data-en="Choose the source, destination and routing rule.">Choisissez le départ, l’arrivée et la règle de routage.</p>
           <form id="edge-form">
             <label for="edge-from"><span data-en="From">Départ</span> <select id="edge-from" required></select></label>
             <label for="edge-to"><span data-en="To">Arrivée</span> <select id="edge-to" required></select></label>
@@ -86,6 +85,7 @@
     <section id="injection" aria-labelledby="titre-injection">
       <div class="section-head"><div><p class="eyebrow" data-en="02 / Execution">02 / Exécution</p><h2 id="titre-injection" data-en="Inject a scenario">Injecter un scénario</h2></div></div>
       <div class="panel scenario">
+        <p class="preset-hint" data-en="Choose a preset or edit the fields. Run the simulation to update the results.">Choisissez un scénario ou modifiez les champs. Lancez la simulation pour mettre à jour les résultats.</p>
         <div class="preset-row" aria-label="Scénarios prédéfinis" data-en-label="Scenario presets">
           <button type="button" class="preset" data-preset="nominal" data-en="Standard C2">Nominal C2</button>
           <button type="button" class="preset" data-preset="restricted" data-en="Restricted C4 data">Données sensibles C4</button>

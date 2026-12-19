@@ -15,32 +15,44 @@
   <meta property="og:image:alt" content="AI Factory cover with an isometric view of the servers and workspaces.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="alternate" hreflang="fr" href="./index.html">
+  <link rel="stylesheet" href="../assets/demo-identity.css">
+  <link rel="stylesheet" href="./reading.css">
   <link rel="stylesheet" href="./guide.css">
   <script defer src="./guide.js"></script>
 </head>
 <body>
   <a class="skip" href="#contenu">Skip to the guide</a>
-  <header class="masthead">
-    <a class="brand" href="../index.html?lang=en"><span class="mark" aria-hidden="true">AF</span> AI Factory</a>
-    <nav class="masthead-actions" aria-label="Guide navigation">
-      <a class="back" href="../index.html?lang=en">Back to the Factory <span aria-hidden="true">↗</span></a>
+  <header class="masthead factory-bar">
+    <a class="brand factory-name" href="../index.html?lang=en">AI Factory</a>
+    <nav class="masthead-actions" aria-label="Documentation">
+      <a aria-current="page" href="./index.en.html">Guide</a>
+      <a href="./architecture.en.html">Atlas</a>
+      <a href="./roadmap.html?lang=en">Roadmap</a>
       <a class="locale-switch" data-guide-language href="./index.html" hreflang="fr" lang="fr" aria-label="Lire en français">FR</a>
     </nav>
   </header>
 
   <main class="layout" id="contenu" tabindex="-1">
     <div class="hero">
-      <p class="eyebrow">AI Factory · Operations handbook</p>
-      <h1>Deploy, govern<br>and operate the Factory.</h1>
+      <p class="eyebrow">Operations guide</p>
+      <h1>Deploy and run AI Factory</h1>
       <p class="lead">Start with a fictional scenario or prepare a private deployment. Follow access controls, agent work, human decisions and incident recovery.</p>
       <div class="hero-links">
         <a class="primary" href="#demarrage">Choose a walkthrough</a>
         <a class="secondary" href="./agent-approval.html">Prevent a duplicate order</a>
         <a class="secondary" href="#visual-tour">Explore the visual tour</a>
-        <a class="secondary" href="./architecture.en.html">Open the architecture atlas</a>
-        <a class="secondary" href="./roadmap.html?lang=en">View the roadmap</a>
       </div>
     </div>
+
+    <form id="guide-search" class="search" role="search" hidden>
+      <label for="guide-query">Search the guide</label>
+      <div class="search-field">
+        <input id="guide-query" type="search" maxlength="100" placeholder="E.g. incident, backup" autocomplete="off" aria-controls="guide-results">
+        <button type="reset">Clear</button>
+      </div>
+      <p id="guide-status" class="search-status" role="status" aria-live="polite"></p>
+      <ul id="guide-results" class="search-results" hidden></ul>
+    </form>
 
     <nav class="toc" aria-label="Contents">
       <p class="eyebrow">Documentation</p>
@@ -61,16 +73,6 @@
     </nav>
 
     <div class="guide-content">
-      <form id="guide-search" class="search" role="search" hidden>
-        <label for="guide-query">Search the guide</label>
-        <div class="search-field">
-          <input id="guide-query" type="search" maxlength="100" placeholder="E.g. technical review, tokens, restore" autocomplete="off" aria-controls="guide-results">
-          <button type="reset">Clear</button>
-        </div>
-        <p id="guide-status" class="search-status" role="status" aria-live="polite"></p>
-        <ul id="guide-results" class="search-results" hidden></ul>
-      </form>
-
       <section id="apercu" aria-labelledby="titre-apercu">
         <h2 id="titre-apercu">Overview</h2>
         <p>In <strong>Planning → Portfolio and tasks</strong>, connect a Factory objective to its projects and business-unit tasks. The portfolio tracks due dates, ownership, dependencies and evidence.</p>
@@ -109,7 +111,7 @@
               <figcaption>
                 <p class="tour-index">02 / Decisions</p>
                 <h3>A traceable human decision</h3>
-                <p>Have an independent approver verify the case and its revision, then find the outcome in the portfolio.</p>
+                <p>Review a sample case in Companion. The demo keeps your decision in this tab. In a private deployment, Workbench Portfolio mode sends the outcome back to the task.</p>
                 <div class="tour-links">
                   <a href="../companion/index.html?lang=en">Try the Decision Companion <span aria-hidden="true">↗</span></a>
                   <a href="#workbench">Approval rules</a>

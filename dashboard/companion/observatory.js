@@ -92,6 +92,10 @@
     const locale = lang === 'fr' ? 'fr-FR' : 'en-GB';
     const t = (en, fr) => lang === 'fr' ? fr : en;
     const name = key => t(...(labels[key] || [key, key]));
+    // Reconciliation is the next action even if an ERP receipt exists.
+    // Keep the recorded execution state intact for filters and exports.
+    const statusLabel = item => name(item.exceptions.includes('reconciliation_required')
+      ? 'reconciliation_required' : item.status);
     const integer = new Intl.NumberFormat(locale);
     const euros = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 6 });
     const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
@@ -388,7 +392,7 @@
       title.id = 'obs-case';
       title.tabIndex = -1;
       heading.append(el('span', 'obs-id', item.case_id + ' · ' + revision(item.revision)), title);
-      const state = el('span', 'pill', name(item.status));
+      const state = el('span', 'pill', statusLabel(item));
       state.classList.add(item.exceptions.length ? 'obs-attention' : 'obs-ok');
       head.append(heading, state);
       const lines = el('div', 'obs-facts');
@@ -451,7 +455,7 @@
         : t('No visible cases yet.', 'Aucun dossier visible pour le moment.')));
       panes.classList.toggle('obs-empty', !rows.length);
       for (const item of rows) {
-        picker.add(new Option(short(item.case_id) + ' · ' + name(item.status), item.case_id, false, item === current));
+        picker.add(new Option(short(item.case_id) + ' · ' + statusLabel(item), item.case_id, false, item === current));
         const row = button('', () => {
           selected = item.case_id;
           picker.value = selected;
@@ -463,7 +467,7 @@
         const first = el('span');
         first.append(el('span', 'obs-id', short(item.case_id)), el('span', 'obs-price', money(model.cost(item, rates))));
         const last = el('span', 'obs-muted');
-        const state = el('span', item.exceptions.length ? 'obs-issue' : '', name(item.status));
+        const state = el('span', item.exceptions.length ? 'obs-issue' : '', statusLabel(item));
         if (item.exceptions.length) state.prepend('! ');
         last.append(state, el('span', '', item.sample ? t('Example', 'Exemple') : 'R' + item.revision));
         row.append(first, el('strong', '', name(item.kind)), last);

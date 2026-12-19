@@ -29,11 +29,12 @@
   <script defer src="./agent-approval.js"></script>
 </head>
 <body>
+  <a class="skip" href="#exercise">Aller à l’exercice</a>
   <header class="factory-bar">
-    <a class="brand factory-name" href="../?lang=fr">AI Factory</a>
-    <nav><a href="./index.html">Guide</a><a href="./agent-approval.html" lang="en" hreflang="en">English</a><a href="https://github.com/alebgl77/ai-factory">GitHub ↗</a></nav>
+    <a class="brand factory-name" href="../index.html?lang=fr">AI Factory</a>
+    <nav aria-label="Navigation de l’exercice"><a href="./index.html">Guide</a><a href="./agent-approval.html" lang="en" hreflang="en">English</a><a href="https://github.com/alebgl77/ai-factory">GitHub ↗</a></nav>
   </header>
-  <main>
+  <main id="exercise">
     <div class="exercise">
       <div class="intro">
         <p class="label">Démo interactive · Environ 90 s</p>
@@ -41,7 +42,7 @@
         <p class="lead">Vous supervisez les opérations commerciales. Votre agent IA doit créer un seul brouillon de commande dans l’ERP au montant approuvé.</p>
         <p class="note">Simulation · Aucune commande passée</p>
         <div class="risk">
-          <h3>Le risque de doublon</h3>
+          <h2>Le risque de doublon</h2>
           <p>L’ERP a peut-être enregistré le brouillon avant la coupure. Une relance sans vérification pourrait en créer un second.</p>
         </div>
       </div>

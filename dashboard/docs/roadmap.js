@@ -13,6 +13,7 @@ document.getElementById('roadmap-nav').setAttribute('aria-label', english ? 'Roa
 document.getElementById('roadmap-horizons').setAttribute('aria-label', english ? 'Roadmap horizons' : 'Horizons de la feuille de route');
 document.getElementById('roadmap-home').href = english ? '../index.html?lang=en' : '../index.html?lang=fr';
 document.getElementById('roadmap-guide').href = english ? './index.en.html' : './index.html';
+document.getElementById('roadmap-atlas').href = english ? './architecture.en.html' : './architecture.html';
 
 const languageLinks = document.querySelectorAll('[data-language]');
 function syncLanguageLinks() {

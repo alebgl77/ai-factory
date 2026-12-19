@@ -553,7 +553,13 @@ try {
     assert.equal(await decisionFirst.page.locator('#refresh').getAttribute('aria-disabled'), 'true');
     delayed.resolve(caseList([snapshot]));
     await decisionFirst.page.locator('#refresh[aria-disabled="false"]').waitFor();
-    assert.equal(await decisionFirst.page.locator('#case-status').textContent(), status);
+    const expectedState = snapshot === held ? 'reconciliationRequired' : 'executed';
+    for (const selector of ['#case-status', '#cases .case-list-status']) {
+      const badge = decisionFirst.page.locator(selector);
+      assert.equal(await badge.textContent(), status);
+      assert.equal(await badge.getAttribute('data-status'), expectedState);
+    }
+    assert.equal(await decisionFirst.page.locator('#queue-count').textContent(), snapshot === held ? '1' : '0');
     assert.equal(await decisionFirst.page.locator('#receipt-id').textContent(), executed.receipt.id);
     assert.equal(await decisionFirst.page.locator('#decision-form').isVisible(), false);
     await decisionFirst.page.close();

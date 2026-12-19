@@ -29,11 +29,12 @@
   <script defer src="./agent-approval.js"></script>
 </head>
 <body>
+  <a class="skip" href="#exercise">Skip to the exercise</a>
   <header class="factory-bar">
-    <a class="brand factory-name" href="../?lang=en">AI Factory</a>
-    <nav><a href="./index.en.html">Guide</a><a href="./validation-agent.html" lang="fr" hreflang="fr">Français</a><a href="https://github.com/alebgl77/ai-factory">GitHub ↗</a></nav>
+    <a class="brand factory-name" href="../index.html?lang=en">AI Factory</a>
+    <nav aria-label="Exercise navigation"><a href="./index.en.html">Guide</a><a href="./validation-agent.html" lang="fr" hreflang="fr">Français</a><a href="https://github.com/alebgl77/ai-factory">GitHub ↗</a></nav>
   </header>
-  <main>
+  <main id="exercise">
     <div class="exercise">
       <div class="intro">
         <p class="label">Interactive demo · About 90 seconds</p>
@@ -41,7 +42,7 @@
         <p class="lead">You lead sales operations. Your AI agent must create one draft order in the ERP for the approved amount.</p>
         <p class="note">Simulation · No order is placed · No sign-in</p>
         <div class="risk">
-          <h3>What’s at stake</h3>
+          <h2>What’s at stake</h2>
           <p>The ERP may have saved the draft before the connection dropped. Retrying without checking could create a duplicate.</p>
         </div>
       </div>

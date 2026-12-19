@@ -15,32 +15,44 @@
   <meta property="og:image:alt" content="Couverture AI Factory avec une vue isométrique des serveurs et des espaces de travail.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="alternate" hreflang="en" href="./index.en.html">
+  <link rel="stylesheet" href="../assets/demo-identity.css">
+  <link rel="stylesheet" href="./reading.css">
   <link rel="stylesheet" href="./guide.css">
   <script defer src="./guide.js"></script>
 </head>
 <body>
   <a class="skip" href="#contenu">Aller au guide</a>
-  <header class="masthead">
-    <a class="brand" href="../index.html?lang=fr"><span class="mark" aria-hidden="true">AF</span> AI Factory</a>
-    <nav class="masthead-actions" aria-label="Navigation du guide">
-      <a class="back" href="../index.html?lang=fr">Retour à la Factory <span aria-hidden="true">↗</span></a>
+  <header class="masthead factory-bar">
+    <a class="brand factory-name" href="../index.html?lang=fr">AI Factory</a>
+    <nav class="masthead-actions" aria-label="Documentation">
+      <a aria-current="page" href="./index.html">Guide</a>
+      <a href="./architecture.html">Atlas</a>
+      <a href="./roadmap.html?lang=fr">Feuille de route</a>
       <a class="locale-switch" data-guide-language href="./index.en.html" hreflang="en" lang="en" aria-label="Read in English">EN</a>
     </nav>
   </header>
 
   <main class="layout" id="contenu" tabindex="-1">
     <div class="hero">
-      <p class="eyebrow">AI Factory · Manuel d’exploitation</p>
-      <h1>Déployer, gouverner<br>et exploiter la Factory.</h1>
+      <p class="eyebrow">Guide d’exploitation</p>
+      <h1>Déployer et piloter AI Factory</h1>
       <p class="lead">Partez d’un cas fictif ou préparez une installation privée. Suivez les accès, le travail des agents, les décisions humaines et la reprise après incident.</p>
       <div class="hero-links">
         <a class="primary" href="#demarrage">Choisir un parcours</a>
         <a class="secondary" href="./validation-agent.html">Éviter une commande en double</a>
         <a class="secondary" href="#visual-tour">Parcourir la Factory en images</a>
-        <a class="secondary" href="./architecture.html">Consulter l’atlas</a>
-        <a class="secondary" href="./roadmap.html?lang=fr">Voir la feuille de route</a>
       </div>
     </div>
+
+    <form id="guide-search" class="search" role="search" hidden>
+      <label for="guide-query">Rechercher dans le guide</label>
+      <div class="search-field">
+        <input id="guide-query" type="search" maxlength="100" placeholder="Ex. incident, sauvegarde" autocomplete="off" aria-controls="guide-results">
+        <button type="reset">Effacer</button>
+      </div>
+      <p id="guide-status" class="search-status" role="status" aria-live="polite"></p>
+      <ul id="guide-results" class="search-results" hidden></ul>
+    </form>
 
     <nav class="toc" aria-label="Sommaire">
       <p class="eyebrow">Documentation</p>
@@ -61,16 +73,6 @@
     </nav>
 
     <div class="guide-content">
-      <form id="guide-search" class="search" role="search" hidden>
-        <label for="guide-query">Rechercher dans le guide</label>
-        <div class="search-field">
-          <input id="guide-query" type="search" maxlength="100" placeholder="Ex. revue technique, tokens, restauration" autocomplete="off" aria-controls="guide-results">
-          <button type="reset">Effacer</button>
-        </div>
-        <p id="guide-status" class="search-status" role="status" aria-live="polite"></p>
-        <ul id="guide-results" class="search-results" hidden></ul>
-      </form>
-
       <section id="apercu" aria-labelledby="titre-apercu">
         <h2 id="titre-apercu">Vue d’ensemble</h2>
         <p>Dans <strong>Pilotage → Portefeuille et tâches</strong>, reliez un objectif de la Factory à ses projets, puis aux tâches de chaque BU. Le portefeuille suit l’échéance, la responsabilité, les dépendances et les preuves de travail.</p>
@@ -109,7 +111,7 @@
               <figcaption>
                 <p class="tour-index">02 / Décisions</p>
                 <h3>Une décision humaine traçable</h3>
-                <p>Vérifiez le dossier et sa révision avec un approbateur indépendant, puis retrouvez le résultat dans le portefeuille.</p>
+                <p>Examinez un dossier fictif dans le Compagnon. La démo conserve votre décision dans cet onglet. En déploiement privé, le mode Portefeuille du Workbench transmet le résultat à la tâche.</p>
                 <div class="tour-links">
                   <a href="../companion/index.html?lang=fr">Essayer le Compagnon <span aria-hidden="true">↗</span></a>
                   <a href="#workbench">Règles d’approbation</a>

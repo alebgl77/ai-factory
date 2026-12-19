@@ -54,8 +54,8 @@
       </template>
       <div class="demo-entry-intro">
         <p class="demo-entry-kicker factory-name" id="demoEntryKicker">AI Factory · Démo publique</p>
-        <h2 class="demo-entry-title" id="demoEntryTitle">Le poste de pilotage de l’IA</h2>
-        <p class="demo-entry-copy" id="demoEntryCopy">Explorez les projets, les décisions et les flux d’une organisation fictive.</p>
+        <h1 class="demo-entry-title" id="demoEntryTitle">Le poste de pilotage de l’IA</h1>
+        <p class="demo-entry-copy" id="demoEntryCopy">Confiez une tâche, reprenez la main ou rejouez une panne ERP.</p>
       </div>
       <nav class="demo-entry-actions" id="demoEntryActions" aria-label="Parcours de la démo">
         <button type="button" class="btn primary" id="demoReplay" aria-haspopup="dialog">Rejouer la panne ERP</button>
@@ -88,7 +88,8 @@
         <p class="sub" id="brandSubtitle">Jumeau numérique open source · démo fictive</p>
       </div>
     </div>
-    <section class="kpis" aria-label="Indicateurs clés">
+    <button class="occupancy-toggle" type="button" id="occupancyToggle" aria-expanded="false" aria-controls="occupancy"></button>
+    <section class="kpis" id="occupancy" aria-label="Indicateurs clés">
       <article class="kpi" id="kpiOnsite"></article>
       <article class="kpi" id="kpiDesks"></article>
       <article class="kpi kpi--list" id="kpiBooths"></article>
@@ -3333,6 +3334,16 @@ function consoleMarkup() {
   return window.FactoryConsole.render(consoleKey, view, consoleTools);
 }
 
+function revealConsoleTab() {
+  const tabs = $('cTabs');
+  const current = tabs.querySelector('[aria-selected="true"]');
+  if (!current) return;
+  const box = tabs.getBoundingClientRect(), selected = current.getBoundingClientRect();
+  // Scroll only the tab strip, never the floor or an open task.
+  if (selected.left < box.left + 8 || selected.right > box.right - 8) {
+    tabs.scrollLeft += selected.left - box.left - (box.width - selected.width) / 2;
+  }
+}
 function renderConsole() {
   if (!consoleKey) return;
   $('console').classList.toggle('is-shadow', consoleKey === 'shadow');
@@ -3342,6 +3353,7 @@ function renderConsole() {
   $('cTitle').textContent = consoleTitle(consoleKey);
   $('cSrc').innerHTML = ['shadow', 'activity', 'portfolio', 'ideas'].includes(consoleKey) ? '' : sourceBadge();
   setHTMLKeepFocus($('cTabs'), CONSOLE_ORDER.map(k => `<button type="button" role="tab" class="ctab" data-csec="${k}" aria-selected="${k === consoleKey}" tabindex="${k === consoleKey ? 0 : -1}">${esc(consoleTitle(k, true))}</button>`).join(''));
+  revealConsoleTab();
   if (consoleKey === 'shadow') {
     const stamp = `${language}:${shadowView.revision}`;
     if (shadowView.rendered !== stamp) {
@@ -4098,8 +4110,8 @@ function setLanguage(lang) {
   $('exercise2d').href = `exercise/index.html?lang=${lang}`;
   $('demoEntryKicker').textContent = ui('AI Factory · Public demo', 'AI Factory · Démo publique');
   $('demoEntryTitle').textContent = ui('The AI operations floor', 'Le poste de pilotage de l’IA');
-  $('demoEntryCopy').textContent = ui('Explore projects, decisions and model flows in a fictional organization.',
-    'Explorez les projets, les décisions et les flux d’une organisation fictive.');
+  $('demoEntryCopy').textContent = ui('Assign a task, take over from an agent or replay a failed ERP request.',
+    'Confiez une tâche, reprenez la main ou rejouez une panne ERP.');
   $('demoEntryActions').setAttribute('aria-label', ui('Demo paths', 'Parcours de la démo'));
   $('demoTechLabel').textContent = ui('Technologies on GitHub', 'Technologies sur GitHub');
   $('demoTech').href = `https://github.com/alebgl77/ai-factory/blob/main/${lang === 'en' ? 'README.md' : 'README.fr.md'}#technologies`;
@@ -4288,6 +4300,7 @@ function renderKpis(sn) {
   if (arriving) subParts.push(arrivingText);
   if (left) subParts.push(leftText);
   if (off) subParts.push(offText);
+  $('occupancyToggle').textContent = ui(`People and spaces · ${onsite} on site`, `Équipe et espaces · ${onsite} sur site`);
   $('kpiOnsite').innerHTML = `
     <div class="kpi-label">${icon('users')}${ui('On site', 'Sur site')}</div>
     <div class="kpi-value">${onsite}<small>/ ${emps.length}</small></div>
@@ -4903,6 +4916,10 @@ function bindUI() {
   $('viewLabels').addEventListener('click', () => {
     Prefs.p.labels = !Prefs.p.labels; Prefs.save(); applyLabels();
   });
+  $('occupancyToggle').addEventListener('click', event => {
+    const button = event.currentTarget;
+    button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+  });
   $('themeBtn').addEventListener('click', () => {
     const next = effTheme() === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
@@ -4952,6 +4969,9 @@ function bindUI() {
   $('cClose').innerHTML = icon('x');
   $('cClose').addEventListener('click', closeConsole);
   $('cTabs').addEventListener('click', e => { const b = e.target.closest('[data-csec]'); if (b) { selectConsole(b.dataset.csec); renderConsole(); $('cBody').scrollTop = 0; } });
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => { if (consoleKey) revealConsoleTab(); }).observe($('cTabs'));
+  }
   $('cTabs').addEventListener('keydown', e => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.stopPropagation(); e.preventDefault();

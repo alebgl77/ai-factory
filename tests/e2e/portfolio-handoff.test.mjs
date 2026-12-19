@@ -126,6 +126,8 @@ test('a handover keeps approvals, evidence and known zero usage without allowing
   assert.equal(command(erp, 'start'), true);
   assert.equal(command(erp, 'submit', { evidence: [{ kind: 'work', label: 'Reviewed', ref: 'NEW-2' }] }), true);
   assert.equal(erp.status, 'workbench');
+  assert.match(render(erp), /Its decision will not update this task/);
+  assert.match(render(erp), /See a separate example in Companion/);
 });
 
 test('a handover rejects old agent and human references even after revisions and reassignment', () => {
