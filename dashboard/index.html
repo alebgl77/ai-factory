@@ -5244,7 +5244,12 @@ function renderSceneStatus(status) {
   const fallback = $('fallbackSpaces');
   const returnFocus = status === 'ready' && document.activeElement === fallback;
   fallback.hidden = status !== 'unavailable' && status !== 'slow';
-  if (returnFocus) $('view3d').focus({ preventScroll: true });
+  if (status === 'ready') {
+    // A keyboard shortcut may have opened a panel from the temporary button.
+    if (helpReturn === fallback) helpReturn = $('view3d');
+    if (consoleReturn === fallback) consoleReturn = $('view3d');
+    if (returnFocus) $('view3d').focus({ preventScroll: true });
+  }
 }
 
 async function startScene() {
