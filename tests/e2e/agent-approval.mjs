@@ -51,6 +51,10 @@ async function exercise(lang, slug, width) {
       answers.push(await answer.evaluate(button => button.lastChild.textContent.trim()));
       await answer.press('Enter');
       await focused('.feedback');
+      if (answers.length === 2) {
+        const observed = await round.locator('.retry-result').textContent();
+        assert.match(observed, index ? /2 ×/ : /1 ×/);
+      }
       assert.equal(await round.locator('.answer:disabled').count(), 2);
       await fits();
       await page.keyboard.press('Tab');
@@ -63,8 +67,14 @@ async function exercise(lang, slug, width) {
     assert.equal(await page.locator('.steps .complete').count(), 3);
     assert.ok(await proof.isVisible());
     const outcome = await page.locator('#summary dd').allTextContents();
+    const amount = lang === 'en' ? '€1,299' : '1299€';
     assert.deepEqual(outcome.map(value => value.replace(/\s/g, '')),
-      lang === 'en' ? ['0drafts', '1×€1,299'] : ['0brouillon', '1×1299€']);
+      [(choices[1] ? '2×' : '1×') + amount, '1×' + amount]);
+    assert.match(await page.locator('#summary h2').textContent(),
+      choices[1] ? /duplicate|doublon/ : /one draft|un seul brouillon/);
+    const replay = await page.locator('#summary .next').getAttribute('href');
+    const trace = choices[1] ? 'fresh_key_control' : 'same_key_control';
+    assert.equal(replay, '../index.html?lang=' + lang + '&replay=erp&trace=' + trace);
     const suggested = gap === null ? await advice.getAttribute('data-ready') :
       await page.locator('.round').nth(gap).getAttribute('data-action');
     assert.ok(suggested);
@@ -87,6 +97,28 @@ async function exercise(lang, slug, width) {
     assert.equal(await page.locator('.steps .complete').count(), 0);
     assert.equal(await page.locator('.answer:disabled, .chosen').count(), 0);
     assert.equal(await page.locator('#score').textContent(), '0');
+  }
+  // The answers can still be scored when a recorded run is missing or contradicts the verdict.
+  const data = await page.evaluate(() => window.FactoryERPReplay);
+  const { workbench, same_key_control: same, fresh_key_control: fresh } = data.traces;
+  for (const [retry, changes] of [
+    [0, { workbench: { ...workbench, ...fresh, receipt_stable: true, approved_revisions: [1, 2] } }],
+    [0, { workbench: { ...workbench, approved_revisions: [1] } }],
+    [0, { workbench: { ...workbench, timeout_error: 'unknown' } }],
+    [0, { same_key_control: fresh }],
+    [1, { fresh_key_control: same }],
+    [0, undefined],
+  ]) {
+    const recorded = changes && { ...data, traces: { ...data.traces, ...changes } };
+    await page.evaluate(value => { window.FactoryERPReplay = value; }, recorded);
+    for (const index of [1, retry, 1]) {
+      await round.locator('.answer').nth(index).press('Enter');
+      await round.locator('.next').press('Enter');
+    }
+    assert.match(await page.locator('#summary h2').textContent(), /unavailable|indisponible/);
+    assert.deepEqual(await page.locator('#summary dd').allTextContents(), ['—', '—']);
+    assert.equal(await page.locator('#score').textContent(), retry ? '2' : '3');
+    await page.locator('#restart').press('Enter');
   }
   assert.deepEqual(errors, []);
   await page.close();

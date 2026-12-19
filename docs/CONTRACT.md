@@ -332,6 +332,18 @@ frame-ancestors 'none'; base-uri 'none'; form-action 'none'`, `Referrer-Policy: 
 The edge never applies the dashboard CSP to `/api/*` (the API's own policy is the only one) and
 removes client-supplied identity headers on every route (section 6).
 
+### Portfolio supervision
+
+`GET /api/v1/portfolio` advertises `capabilities.hybrid_tasks`. Without it the dashboard keeps existing actions.
+An assigned employee can delegate preparation from an in-progress human parent under the [unit's policy](PORTFOLIO.md#delegation-and-handover).
+The unit manager sends the current `revision` and one of these actions to `POST /api/v1/portfolio/tasks/{id}/commands`.
+
+| Action | Additional fields | Result |
+|---|---|---|
+| `pause` | `reason` is `unresponsive`, `evidence_gap` or `manual_review` | Block agent work, invalidate active claims and identify the hold in `supervisor_pause`. |
+| `resume` | None | Return paused work to ready without a start grant. |
+| `takeover` | `assignee` with `kind: employee` and an in-unit `id` | Preserve execution class, prior evidence and usage in `takeover_from`. Require new evidence on submission. |
+
 ## 4. Snapshot schema (`GET /api/v1/snapshot`)
 
 When collection yields live data, `meta.telemetry_collected_at` gives the ISO timestamp at the

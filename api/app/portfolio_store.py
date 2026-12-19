@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import os
 import sqlite3
@@ -59,6 +60,10 @@ _SCHEMA = (
         action TEXT NOT NULL, status TEXT NOT NULL, actor_ref TEXT NOT NULL,
         actor TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (task_id, revision)
     )""",
+    """CREATE TABLE IF NOT EXISTS task_evidence_refs (
+        task_id TEXT NOT NULL REFERENCES tasks(id), ref_digest BLOB NOT NULL,
+        PRIMARY KEY (task_id, ref_digest)
+    ) WITHOUT ROWID""",
     """CREATE TABLE IF NOT EXISTS portfolio_runner_claims (
         task_id TEXT PRIMARY KEY REFERENCES tasks(id), attempt TEXT NOT NULL,
         revision INTEGER NOT NULL, lease_until TEXT NOT NULL,
@@ -76,6 +81,11 @@ _BLOCKERS = """NOT EXISTS (
     JOIN tasks AS predecessor ON predecessor.id = dependency.depends_on
     WHERE dependency.task_id = task.id AND predecessor.status != 'done'
 )"""
+_DELEGATIONS = """
+    (SELECT COUNT(*) FROM tasks AS child WHERE child.parent_task_id = task.id) AS delegated_count,
+    (SELECT COUNT(*) FROM tasks AS child WHERE child.parent_task_id = task.id
+        AND child.status NOT IN ('done', 'cancelled')) AS open_delegations
+"""
 _WORKBENCH_REQUIRED = """(
     json_extract(task.payload, '$.execution') = 'sensitive' OR EXISTS (
         SELECT 1 FROM tasks AS parent WHERE parent.id = task.parent_task_id
@@ -212,7 +222,7 @@ class PortfolioStore:
                     SELECT * FROM visible AS page
                     WHERE (? IS NULL OR position < (SELECT rowid FROM tasks WHERE id = ?))
                     ORDER BY {order} LIMIT ?
-                ) SELECT page.*, payload, start_policy, {_BLOCKERS} AS dependencies_ready,
+                ) SELECT page.*, payload, start_policy, {_DELEGATIONS}, {_BLOCKERS} AS dependencies_ready,
                          {_WORKBENCH_REQUIRED} AS workbench_required
                   FROM page JOIN tasks AS task ON task.id = page.id
                   ORDER BY {order}
@@ -221,6 +231,7 @@ class PortfolioStore:
             page = rows[:page_size]
             histories = self._page_history(db, [row["id"] for row in page])
             tasks = [dict(_task_payload(row, policy_fingerprint), dependencies_ready=bool(row["dependencies_ready"]),
+                          delegated_count=row["delegated_count"], open_delegations=row["open_delegations"],
                           workbench_required=bool(row["workbench_required"]),
                           history=histories.get(row["id"], [])) for row in page]
             data = {"goals": goals, "projects": projects, "tasks": tasks, "truncated": truncated}
@@ -382,7 +393,8 @@ class PortfolioStore:
         """, (_HISTORY_LIMIT, _encode(task_ids)))}
 
     def _project_task(self, db: sqlite3.Connection, task: dict[str, Any]) -> dict[str, Any]:
-        return {**task, "dependencies_ready": self._dependencies_ready(db, task["id"]),
+        counts = db.execute(f"SELECT {_DELEGATIONS} FROM tasks AS task WHERE id = ?", (task["id"],)).fetchone()
+        return {**task, **counts, "dependencies_ready": self._dependencies_ready(db, task["id"]),
                 "workbench_required": self._requires_workbench(db, task["id"]),
                 "history": self._history(db, task["id"])}
 
@@ -418,6 +430,8 @@ class PortfolioStore:
             "start_authorized": False, "parent_task_id": parent_task_id,
             "delegation": data["delegation"] if parent_task_id else None, "tokens": None,
         })
+        if parent_task_id and data.get("required_usecase_id"):
+            task["required_usecase_id"] = data["required_usecase_id"]
         binding = assignee or {}
         db.execute("""
             INSERT INTO tasks (id, project_id, unit, parent_task_id, assignee_kind, assignee_id,
@@ -440,14 +454,17 @@ class PortfolioStore:
                 SELECT assignee_id, COUNT(*) FROM tasks WHERE parent_task_id = ? GROUP BY assignee_id
             """, (parent_id,)).fetchall())
             child_count = sum(child_load.values())
-            selected_agent = authorize(parent, child_load)
+            usecase = self._project(db, parent["project_id"]).get("usecase_id")
+            selected_agent = authorize({**parent, "project_usecase_id": usecase}, child_load)
             self._ensure_changeable(db, parent, revision)
             binding = parent["assignee"] or {}
-            if parent["parent_task_id"] or parent["status"] != "in_progress" or binding.get("kind") != "agent":
+            human = parent["execution"] == "human"
+            if (parent["parent_task_id"] or parent["status"] != "in_progress"
+                    or binding.get("kind") != ("employee" if human else "agent")):
                 raise PortfolioError("invalid_transition")
             if parent["execution"] == "sensitive" and not workbench_available:
                 raise PortfolioError("workbench_handoff_unavailable")
-            if not selected_agent or selected_agent == binding["id"]:
+            if not selected_agent or (not human and selected_agent == binding["id"]):
                 raise PortfolioError("assignee_incompatible", 422)
             if child_count >= _CHILD_LIMIT:
                 raise PortfolioError("delegation_capacity")
@@ -456,6 +473,7 @@ class PortfolioStore:
                 "project_id": parent["project_id"], "unit": parent["unit"], "technical": parent["technical"],
                 "execution": "read_only" if parent["execution"] == "read_only" else "prepare",
                 "delegation": data["delegation"],
+                "required_usecase_id": usecase if human else None,
             }, actor, parent_task_id=parent_id, assignee={"kind": "agent", "id": selected_agent})
             parent = self._revised(parent, {})
             self._write_task(db, parent)
@@ -501,6 +519,8 @@ class PortfolioStore:
             assert db is not None
             current = self._task_for_change(db, task_id, revision, authorize, policy_fingerprint)
             action = command["action"]
+            if current.get("supervisor_pause") and action not in {"resume", "takeover", "cancel"}:
+                raise PortfolioError("supervisor_paused")
             if action in {"assign", "unblock", "submit", "report_usage"} and db.execute(
                 "SELECT 1 FROM portfolio_runner_claims WHERE task_id = ?", (task_id,)
             ).fetchone():
@@ -511,11 +531,54 @@ class PortfolioStore:
             if not changes:
                 return self._project_task(db, current)
             task = self._revised(current, changes)
+            if action in {"pause", "takeover"}:
+                # Retire in-flight claims and stop active children in the same
+                # write transaction. A late provider reply cannot re-open them.
+                db.execute("DELETE FROM portfolio_runner_claims WHERE task_id = ?", (task_id,))
+                if current["parent_task_id"] is None:
+                    self._pause_children(db, current, command.get("reason") or current.get("supervisor_pause")
+                                         or "manual_review", actor)
+            elif action == "block" and current["parent_task_id"] is None:
+                self._block_active_children(db, current, actor)
             self._write_task(db, task, policy_fingerprint if action == "authorize_start" else None)
             self._append_history(db, task, action, actor)
             if task["execution"] == "sensitive" and (workbench_aliases is not None or action == "request_changes"):
                 self._record_workbench_transition(db, task, action, workbench_aliases or ())
             return self._project_task(db, task)
+
+    def _block_active_children(self, db: sqlite3.Connection, parent: dict[str, Any], actor: PortfolioActor) -> None:
+        # An HTTP worker has only its child revision. Invalidate it before the
+        # parent can restart. The local runner checks the parent's start epoch
+        # against its claim and records the outcome of that attempt itself.
+        rows = db.execute("""
+            SELECT payload, start_policy FROM tasks AS child
+            WHERE parent_task_id = ? AND unit = ? AND project_id = ? AND status = 'in_progress'
+              AND NOT EXISTS (SELECT 1 FROM portfolio_runner_claims WHERE task_id = child.id)
+        """, (parent["id"], parent["unit"], parent["project_id"])).fetchall()
+        for row in rows:
+            blocked = self._revised(_task_payload(row, None), {"status": "blocked", "start_authorized": False})
+            self._write_task(db, blocked)
+            self._append_history(db, blocked, "block", actor)
+
+    def _pause_children(self, db: sqlite3.Connection, parent: dict[str, Any], reason: str,
+                        actor: PortfolioActor) -> None:
+        rows = db.execute("""
+            SELECT payload, start_policy FROM tasks WHERE parent_task_id = ? AND unit = ? AND project_id = ?
+              AND assignee_kind = 'agent' AND status IN ('ready', 'in_progress')
+        """, (parent["id"], parent["unit"], parent["project_id"])).fetchall()
+        for row in rows:
+            child = _task_payload(row, None)
+            db.execute("DELETE FROM portfolio_runner_claims WHERE task_id = ?", (child["id"],))
+            paused = self._revised(child, self._pause(child, reason))
+            self._write_task(db, paused)
+            self._append_history(db, paused, "pause", actor)
+
+    def _pause(self, task: dict[str, Any], reason: str) -> dict[str, Any]:
+        changes: dict[str, Any] = {"status": "blocked", "supervisor_pause": reason, "start_authorized": False,
+                                   "last_pause": {"revision": task["revision"] + 1, "reason": reason}}
+        if task.get("runner_started_at") and not task.get("runner_finished_at"):
+            changes["runner_finished_at"] = self._now()
+        return changes
 
     @staticmethod
     def _requires_workbench(db: sqlite3.Connection, task_id: str) -> bool:
@@ -644,14 +707,45 @@ class PortfolioStore:
             db.execute("UPDATE workbench_reviews SET applied_at = ? WHERE seq = ?", (self._now(), review.seq))
             return True
 
+    @staticmethod
+    def _remember_evidence(db: sqlite3.Connection, task_id: str, evidence: list[dict[str, str]]) -> bool:
+        # The task payload keeps only the current evidence. Compare opaque refs
+        # across revisions without returning older submissions to a new owner.
+        refs = ((task_id, hashlib.sha256(f"{task_id}\0{item['ref']}".encode()).digest()) for item in evidence)
+        return db.executemany("""
+            INSERT INTO task_evidence_refs (task_id, ref_digest) VALUES (?, ?)
+            ON CONFLICT(task_id, ref_digest) DO NOTHING
+        """, refs).rowcount > 0
+
     def _transition(self, db: sqlite3.Connection, task: dict[str, Any], action: str,
                     command: dict[str, Any], actor: PortfolioActor) -> dict[str, Any]:
         status = task["status"]
+        assignee = task["assignee"] or {}
+        if task["parent_task_id"] and action in {"start", "resume", "takeover", "submit", "report_usage"}:
+            parent = self._task(db, task["parent_task_id"], None)
+            if action == "takeover" and (parent["assignee"] or {}).get("kind") != "employee":
+                raise PortfolioError("human_parent_required")
+            if action != "takeover" and parent["status"] != "in_progress":
+                raise PortfolioError("parent_not_running")
+        if action == "pause" and status == "in_progress" and assignee.get("kind") == "agent":
+            return self._pause(task, command["reason"])
+        if action == "resume" and status == "blocked" and task.get("supervisor_pause"):
+            return {"status": "ready", "supervisor_pause": None, "start_authorized": False, "runner_error": None}
+        if action == "takeover" and status == "blocked" and assignee.get("kind") == "agent":
+            if command["assignee"]["kind"] != "employee":
+                raise PortfolioError("assignee_incompatible", 422)
+            # Include evidence from tasks created before the reference index.
+            self._remember_evidence(db, task["id"], task["evidence"])
+            # Execution class stays unchanged, including the sensitive handoff.
+            return {"status": "ready", "supervisor_pause": None, "start_authorized": False,
+                    "assignee": command["assignee"], "tokens": None, "runner_error": None,
+                    "takeover_from": {"agent_id": assignee["id"], "tokens": task["tokens"],
+                                      "evidence": task["evidence"]}}
         if action == "assign" and status in _ASSIGNABLE:
             assignee = command.get("assignee")
             if assignee is None:
                 raise PortfolioError("assignee_required", 422)
-            expected_kind = "employee" if task["execution"] == "human" else "agent"
+            expected_kind = "employee" if task["execution"] == "human" or task.get("takeover_from") else "agent"
             if assignee["kind"] != expected_kind:
                 raise PortfolioError("assignee_incompatible", 422)
             if expected_kind == "agent" and db.execute("""
@@ -660,7 +754,8 @@ class PortfolioStore:
             """, (assignee["id"], task["parent_task_id"], task["id"])).fetchone():
                 raise PortfolioError("assignee_incompatible", 422)
             tokens = task["tokens"] if assignee == task["assignee"] else None
-            return {"status": "ready", "assignee": assignee, "evidence": [], "start_authorized": False,
+            return {"status": "ready", "assignee": assignee, "start_authorized": False,
+                    "evidence": task["evidence"] if task.get("takeover_from") else [],
                     "tokens": tokens, "runner_result": None, "runner_error": None,
                     "runner_started_at": None, "runner_finished_at": None}
         if action == "authorize_start" and status == "ready":
@@ -685,13 +780,18 @@ class PortfolioStore:
                 SELECT 1 FROM tasks WHERE parent_task_id = ? AND status NOT IN ('done', 'cancelled') LIMIT 1
             """, (task["id"],)).fetchone():
                 raise PortfolioError("delegated_tasks_incomplete")
+            evidence = command.get("evidence", [])
+            if task["execution"] != "human":
+                fresh = self._remember_evidence(db, task["id"], evidence)
+                if task.get("takeover_from") and not fresh:
+                    raise PortfolioError("takeover_evidence_required", 422)
             next_status = "done"
             if task["technical"]:
                 next_status = "review"
             elif task["execution"] == "sensitive":
                 next_status = "workbench"
             tokens = self._token_usage(task, command.get("tokens"))
-            return {"status": next_status, "evidence": command.get("evidence", []), "tokens": tokens}
+            return {"status": next_status, "evidence": evidence, "tokens": tokens}
         if action in {"approve", "request_changes"} and status == "review":
             submitted = db.execute("""
                 SELECT actor_ref FROM task_history WHERE task_id = ? AND action = 'submit'
@@ -707,7 +807,7 @@ class PortfolioStore:
                 return {"status": "ready", "start_authorized": False}
             return {"status": "workbench" if task["execution"] == "sensitive" else "done"}
         if action == "cancel" and task["parent_task_id"] and status not in _TERMINAL_TASKS:
-            return {"status": "cancelled", "start_authorized": False}
+            return {"status": "cancelled", "start_authorized": False, "supervisor_pause": None}
         raise PortfolioError("invalid_transition")
 
     @staticmethod

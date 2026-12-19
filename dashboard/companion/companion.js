@@ -92,6 +92,8 @@
   const narrow = matchMedia('(max-width: 43.999rem)');
   const staticMode = location.protocol === 'file:' || document.documentElement.dataset.staticDemo === '1';
   const demo = staticMode ? window.createCompanionDemo() : null;
+  // Project only the original fictional cases, before any local review or chat.
+  const initialDemo = demo?.observatory();
   let lang = query.get('lang') === 'fr' || (!query.has('lang') && navigator.language.startsWith('fr')) ? 'fr' : 'en';
   let mode = staticMode ? 'static' : 'loading';
   let cases = [];
@@ -384,7 +386,7 @@
       }
       observatory.replaceChildren();
       disposeObservatory = window.FactoryObservatory.mount(observatory, {
-        data, lang, refresh: () => { if (version === observatoryRevision) void loadObservatory(); }
+        data, initialDemo, lang, refresh: () => { if (version === observatoryRevision) void loadObservatory(); }
       });
     } catch (error) {
       if (version !== observatoryRevision) return;

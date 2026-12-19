@@ -254,6 +254,19 @@ try {
   await checkNarrow(demo);
   assert.ok(await demo.locator('#observatory-tab span').evaluate(node => node.getClientRects().length === 1 &&
     node.clientHeight < 24));
+  const closed = demo.locator('.obs-levels [data-outcome="blocked"]');
+  assert.equal(await closed.count(), 3);
+  const rewind = demo.getByRole('button', { name: 'Rejouer avant ma décision' });
+  await rewind.press('Enter');
+  assert.equal(await demo.locator('.obs-levels [data-outcome="service_eligible"]').count(), 1);
+  assert.equal(await demo.locator('#obs-variant').inputValue(), 'current');
+  await demo.selectOption('#obs-variant', 'missing_evidence');
+  assert.equal(await closed.count(), 3);
+  await demo.selectOption('#obs-variant', 'current');
+  await checkNarrow(demo);
+  await demo.getByRole('button', { name: 'Revenir à la décision enregistrée' }).press('Enter');
+  assert.equal(await closed.count(), 3);
+  await rewind.click();
   await demo.locator('[data-panel="proof"]').click();
   const receiptHash = await demo.evaluate(() => window.FactoryDemoProofs['DEMO-104'].receipt_hash);
   assert.ok((await demo.locator('#observatory-view').textContent()).includes(receiptHash));

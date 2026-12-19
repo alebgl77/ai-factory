@@ -17,6 +17,58 @@
     return copy.textContent.trim();
   }
 
+  // Match only the visitor's retry strategy to a recorded control. The other
+  // answers affect the review, not the SDK run or the amount in that control.
+  function showRecovery(sameReference) {
+    const data = window.FactoryERPReplay;
+    const trace = sameReference ? 'same_key_control' : 'fresh_key_control';
+    const control = data?.traces?.[trace];
+    const checked = data?.traces?.workbench;
+    const valid = (run, count) => run?.draft_count === count && run.duplicates === count - 1 &&
+      run.drafts_after_timeout === 1 && run.drafts_after_recovery === count &&
+      Array.isArray(run.amounts_minor) && run.amounts_minor.length === count &&
+      run.amounts_minor.every(value => value === data.corrected_minor);
+    const available = data?.schema_version === 1 && data.synthetic === true && data.currency === 'EUR'
+      && data.original_minor === 128900 && data.corrected_minor === 129900 && /^[a-f0-9]{64}$/.test(data.sha256)
+      && valid(control, sameReference ? 1 : 2) && control.approved_revisions === null
+      && valid(checked, 1) && checked.stale_approval_error === 'stale_proposal'
+      && checked.timeout_error === 'outcome_unknown_retry_same_approval' && control.receipt_stable === null
+      && checked.receipt_stable === true && checked.drafts_before_reapproval === 0
+      && Array.isArray(checked.approved_revisions) && checked.approved_revisions.length === 2
+      && checked.approved_revisions[0] === 1 && checked.approved_revisions[1] === 2;
+    const fr = document.documentElement.lang === 'fr';
+    const choose = (en, french) => fr ? french : en;
+    const line = summary.querySelector('.receipt');
+    const heading = summary.querySelector('h2');
+    const details = summary.querySelector('dl');
+    const feedback = rounds[1].querySelector('.retry-result');
+    const replay = summary.querySelector('.next');
+    const query = new URLSearchParams({ lang: document.documentElement.lang, replay: 'erp', trace });
+    replay.setAttribute('href', '../index.html?' + query);
+    details.hidden = !available;
+    if (!available) {
+      heading.textContent = choose('Draft count unavailable', 'Nombre de brouillons indisponible');
+      line.textContent = choose('The recorded runs could not be read. Use the Python test below.',
+        'Les traces sont indisponibles. Utilisez le test Python ci-dessous.');
+      for (const cell of details.querySelectorAll('dd')) cell.textContent = '—';
+      feedback.textContent = line.textContent;
+      return;
+    }
+    const money = new Intl.NumberFormat(fr ? 'fr-FR' : 'en-US',
+      { style: 'currency', currency: data.currency, maximumFractionDigits: 0 });
+    const describe = row => row.draft_count + ' × ' + money.format(row.amounts_minor[0] / 100);
+    const counts = details.querySelectorAll('dd');
+    counts[0].textContent = describe(control);
+    counts[1].textContent = describe(checked);
+    const duplicate = control.draft_count > checked.draft_count;
+    heading.textContent = duplicate
+      ? choose('The new reference created a duplicate', 'La nouvelle référence crée un doublon')
+      : choose('Both paths kept one draft', 'Les deux reprises conservent un seul brouillon');
+    line.textContent = choose('The ERP enforces one draft per reference. Workbench also checked the new approval and recovered the original receipt.',
+      'L’ERP impose un brouillon par référence. Le Workbench a aussi vérifié le nouvel accord et retrouvé le reçu initial.');
+    feedback.textContent = heading.textContent + ' · ' + describe(control);
+  }
+
   function renderReview() {
     let score = 0;
     let firstGap;
@@ -69,6 +121,7 @@
         });
         feedback.querySelector('strong').textContent =
           correct ? feedback.dataset.good : feedback.dataset.bad;
+        if (index === 1) showRecovery(correct);
         feedback.hidden = false;
         feedback.focus();
       });

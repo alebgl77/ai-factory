@@ -84,10 +84,11 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
-  function mount(root, { data: source, lang, refresh }) {
+  function mount(root, { data: source, initialDemo, lang, refresh }) {
     const model = window.FactoryObservatoryModel;
     const data = model.validate(source);
     const demo = data.mode === 'static';
+    const originals = demo && initialDemo?.mode === 'static' ? model.validate(initialDemo).cases : [];
     const locale = lang === 'fr' ? 'fr-FR' : 'en-GB';
     const t = (en, fr) => lang === 'fr' ? fr : en;
     const name = key => t(...(labels[key] || [key, key]));
@@ -254,7 +255,7 @@
     }
 
     function compare(item, body) {
-      const replay = item.replay;
+      let replay = item.replay;
       if (!replay) {
         body.append(muted(t('Replay is unavailable for this conversation.', 'Rejeu indisponible pour cette conversation.')));
         return;
@@ -303,6 +304,31 @@
         variants.set(item.case_id, selector.value);
         paint();
       });
+      // Only a matching pre-decision snapshot can change the comparison grid.
+      // Keep the case, history, receipt and exports bound to the recorded outcome.
+      const original = item.decision && !item.sample && originals.find(row =>
+        row.case_id === item.case_id && row.revision === item.revision &&
+        row.proposal_hash === item.proposal_hash && row.status === 'waiting_review' &&
+        row.replay?.profile.fingerprint === replay.profile.fingerprint);
+      if (original) {
+        const scope = el('div', 'obs-rewind');
+        const label = t('Replay before my decision', 'Rejouer avant ma décision');
+        const hint = muted(t('Read-only copy. The recorded decision and exports stay unchanged.',
+          'Copie en lecture seule. La décision et les exports restent inchangés.'));
+        hint.hidden = true;
+        const toggle = button(label, () => {
+          const preview = replay === item.replay;
+          replay = preview ? original.replay : item.replay;
+          toggle.textContent = preview ? t('Return to recorded decision', 'Revenir à la décision enregistrée') : label;
+          hint.hidden = !preview;
+          // Start with the actual evidence, even after trying a missing-proof scenario.
+          selector.value = 'current';
+          variants.delete(item.case_id);
+          paint();
+        });
+        scope.append(toggle, hint);
+        body.append(scope);
+      }
       body.append(heading, grid, explanation, identifier);
       paint();
     }

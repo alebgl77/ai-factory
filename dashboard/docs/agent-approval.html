@@ -25,6 +25,7 @@
   <meta name="twitter:image:alt" content="AI Factory. The ERP timed out. Should you retry? Three decisions, one draft order.">
   <link rel="stylesheet" href="./agent-approval.css">
   <link rel="stylesheet" href="../assets/demo-identity.css">
+  <script defer src="../assets/erp-replay-data.js"></script>
   <script defer src="./agent-approval.js"></script>
 </head>
 <body>
@@ -78,6 +79,7 @@
           </div>
           <div class="feedback" data-good="Correct." data-bad="Reconsider this choice." tabindex="-1" hidden>
             <p><strong></strong> Reuse the reference only for the same approved draft. If the ERP cannot guarantee uniqueness, stop and check its records before retrying.</p>
+            <p class="retry-result"></p>
             <button type="button" class="next">Next decision →</button>
           </div>
         </section>
@@ -93,16 +95,16 @@
             <button type="button" class="answer" data-correct><span aria-hidden="true">B</span>One draft for the correct amount</button>
           </div>
           <div class="feedback" data-good="Correct." data-bad="Reconsider this choice." tabindex="-1" hidden>
-            <p><strong></strong> Look up the reference in the ERP. Confirm that it matches a single draft for €1,299.</p>
+            <p><strong></strong> Check all references for this opportunity in the ERP. Close the case only if you find exactly one draft for €1,299.</p>
             <button type="button" class="next">View results →</button>
           </div>
         </section>
         <section id="summary" hidden>
           <div class="slip">
-            <p class="label">Expected outcome · Simulation</p>
-            <h2 tabindex="-1">One draft, even after a retry</h2>
-            <dl><div><dt>Before reapproval</dt><dd>0 drafts</dd></div><div><dt>After recovery</dt><dd>1 × €1,299</dd></div></dl>
-            <p class="receipt">A second recovery returns the same receipt and leaves the draft count at one.</p>
+            <p class="label">Recorded ERP simulation · Retry choice</p>
+            <h2 tabindex="-1"></h2>
+            <dl><div><dt>Your retry</dt><dd></dd></div><div><dt>Workbench</dt><dd></dd></div></dl>
+            <p class="receipt"></p>
           </div>
           <div class="takeaway">
             <h3 data-ready="When to allow a retry" data-gap="First decision to revisit"></h3>
@@ -121,7 +123,7 @@
               </details>
             </li>
           </template>
-          <a class="next" href="#python">Reproduce the timeout in Python&nbsp;↓</a>
+          <a class="next" href="../index.html?lang=en&amp;replay=erp">Replay the incident in 3D</a>
           <button type="button" id="restart">Start over</button>
         </section>
       </div>
@@ -152,6 +154,6 @@ python examples/adaptive_workbench.py</code></pre>
       </div>
     </section>
   </main>
-  <footer><span>Your answers stay on this page. The exercise uses a simulated ERP.</span><a href="https://github.com/alebgl77/ai-factory/issues/new?template=bug_report.yml">Report a problem ↗</a></footer>
+  <footer><span>Simulated ERP. Your score stays here. The 3D link includes your retry choice.</span><a href="https://github.com/alebgl77/ai-factory/issues/new?template=bug_report.yml">Report a problem ↗</a></footer>
 </body>
 </html>

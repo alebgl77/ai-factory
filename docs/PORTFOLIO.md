@@ -40,7 +40,16 @@ A submitted technical task goes to an independent architect. A sensitive task mo
 
 When an agent's evaluation is revoked, the agent loses access to its Portfolio assignments. The BU manager can mark an in-progress task blocked and assign it to an eligible agent under the BU policy.
 
-A manager can select a distinct eligible sub-agent or use automatic selection. The server prefers the same use case, then the agent with the fewest child tasks on that parent, then the agent identifier. The assigned agent can request automatic selection when the child mode is autonomous. The parent must be in progress. Children stay in the same BU and project, with one delegation level and at most four children over the parent's lifetime, including cancellations. A child inherits technical review and can read or prepare work. The parent can be submitted after all children have completed or been canceled.
+## Delegation and handover
+
+A person keeps their in-progress task and can delegate preparation to an agent in the same unit. If the project specifies a use case, that agent must match it. A manager can select the agent. The assigned person or agent can request automatic selection when the child mode is autonomous. The server considers runner availability, use case, load on that parent and identifier. A task taken over from an agent cannot initiate new delegations.
+
+Children stay in the same BU and project, with one level and at most four children over the parent's lifetime, including cancellations. They inherit technical review and can only read or prepare work. Complete or cancel all children before submitting their parent.
+
+A BU manager can pause an active agent with a reason. Ready and running agent children also pause. The old revision cannot submit a late result. Pausing does not recall a request already sent to an external system. Check the target before taking further action.
+
+- Restart the parent, then resume each paused child separately. Renew any required start approvals.
+- To take over a blocked task, choose a person in the same unit. A child can transfer only under a human assignee. Agent evidence and usage stay in the handover record. The person must submit a fresh evidence reference. Technical review and the sensitive Workbench handoff still apply.
 
 ## Built-in runner
 

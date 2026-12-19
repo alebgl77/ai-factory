@@ -713,6 +713,21 @@ button.portfolio-card:hover,.portfolio-task:hover{border-color:var(--portfolio-i
 }
 
 /* ---------- Responsive ---------- */
+/* Keep each count intact and let the label wrap before the number does. */
+#app[data-demo-entry] .kpi-label { white-space:normal; line-height:1.25; overflow:visible }
+#app[data-demo-entry] .kpi-value { white-space:nowrap }
+#app[data-demo-entry] .kpi-row { gap:6px }
+#app[data-demo-entry] .kpi-row .stack { min-width:0 }
+@media (min-width:1151px) and (max-width:1500px) {
+  #app[data-demo-entry]:not(:has(.console.open)) .clock { grid-template-columns:auto; grid-template-rows:auto auto auto; justify-items:center; gap:4px }
+  #app[data-demo-entry]:not(:has(.console.open)) .clock-time { grid-column:1; grid-row:2 }
+  #app[data-demo-entry]:not(:has(.console.open)) .clock-date { grid-row:3; white-space:normal; text-align:center }
+  #app[data-demo-entry] .kpis { gap:6px }
+  #app[data-demo-entry] .top { gap:8px }
+  #app[data-demo-entry] .kpi { padding:8px }
+  #app[data-demo-entry] .kpi-label { gap:4px; letter-spacing:.025em }
+  #app[data-demo-entry] .kpi-sub { white-space:normal; max-height:2.6em }
+}
 @media (max-width:1500px){
   .brand-txt .sub{display:none}
   .brand{padding-right:16px}

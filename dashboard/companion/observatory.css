@@ -82,6 +82,9 @@
 .obs-price { color: var(--muted); font-weight: 500; }
 .obs-inventory > p { padding: 1rem; }
 .obs-report { padding: var(--obs-gap); }
+.obs-rewind { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; margin-bottom: .9rem; }
+.obs-rewind p { flex: 1 1 15rem; }
+.obs-rewind button { color: var(--accent-strong); border-color: var(--accent); background: var(--accent-soft); }
 .obs-head { justify-content: space-between; gap: .6rem 1rem; }
 .obs-head h2 { font-size: clamp(1.45rem, 2.6vw, 2rem); margin: .35rem 0; scroll-margin-top: 1rem; }
 .obs-head h3, .obs-body > h3 { font-size: 1.12rem; margin-bottom: .15rem; }

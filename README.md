@@ -8,7 +8,7 @@ Open **Projects and tasks** on the 3D floor. Follow an assignment, see what bloc
 
 **[Open the 3D demo](https://alebgl77.github.io/ai-factory/?lang=en)** · [Install](#local-quick-start-no-key-at-all) · [Architecture](docs/ARCHITECTURE.md) · [Technologies](#technologies) · [Documentation](docs/README.md)
 
-**[The ERP timed out. Should your agent retry?](https://alebgl77.github.io/ai-factory/docs/agent-approval.html)** Make three decisions in about 90 seconds, then [reproduce the result with the SDK](docs/ERP_BENCHMARK.md). See why changing the reference creates a second draft in the example ERP.
+**[The ERP timed out. Should your agent retry?](https://alebgl77.github.io/ai-factory/docs/agent-approval.html)** Make three decisions in about 90 seconds. [Replay five outcomes in 3D](https://alebgl77.github.io/ai-factory/?lang=en&replay=erp) and [reproduce them with the SDK](docs/ERP_BENCHMARK.md). A new reference creates a second draft in the test ERP.
 
 <a href="https://alebgl77.github.io/ai-factory/docs/agent-approval.html"><img src="dashboard/docs/identity/cover.jpg" width="1280" alt="AI Factory. The ERP timed out. Should you retry? Three decisions, one draft order."></a>
 
@@ -17,7 +17,7 @@ Open **Projects and tasks** on the 3D floor. Follow an assignment, see what bloc
 
 | Explore the public demo | What to try |
 |---|---|
-| **Agents** | Open **Projects and tasks** in the [3D demo](https://alebgl77.github.io/ai-factory/?lang=en). Expand a task to see delegated work and its token usage. |
+| **Agents** | From [Projects and tasks](https://alebgl77.github.io/ai-factory/?lang=en), open Camille’s task to delegate preparation. Inspect the quality check to pause the agent and hand work over to a person. |
 | **Decisions** | Review a fictional ERP draft in the [Decision Companion](https://alebgl77.github.io/ai-factory/companion/index.html?lang=en&demo_case=DEMO-104&demo_revision=1). Record a rationale and find the simulated receipt in the history. |
 | **Governance** | [Open the decision observatory](https://alebgl77.github.io/ai-factory/companion/index.html?lang=en&view=observatory). Compare three autonomy levels on the same draft, remove a required proof, then inspect costs and export the evidence. |
 | **Models** | Run a routing scenario in the [AI Flow Lab](https://alebgl77.github.io/ai-factory/docs/flow-lab.html?lang=en) and inspect the token and latency estimates. |

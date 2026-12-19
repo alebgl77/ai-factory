@@ -25,6 +25,7 @@
   <meta name="twitter:image:alt" content="AI Factory. L’ERP ne répond plus. Faut-il réessayer ? Trois décisions pour un seul brouillon de commande.">
   <link rel="stylesheet" href="./agent-approval.css">
   <link rel="stylesheet" href="../assets/demo-identity.css">
+  <script defer src="../assets/erp-replay-data.js"></script>
   <script defer src="./agent-approval.js"></script>
 </head>
 <body>
@@ -78,6 +79,7 @@
           </div>
           <div class="feedback" data-good="Bonne décision." data-bad="À revoir." tabindex="-1" hidden>
             <p><strong></strong> Réutilisez la référence uniquement pour le même brouillon approuvé. Si l’ERP ne garantit pas l’unicité, vérifiez ses enregistrements avant toute relance.</p>
+            <p class="retry-result"></p>
             <button type="button" class="next">Décision suivante →</button>
           </div>
         </section>
@@ -93,16 +95,16 @@
             <button type="button" class="answer" data-correct><span aria-hidden="true">B</span>Un seul brouillon au bon montant</button>
           </div>
           <div class="feedback" data-good="Bonne décision." data-bad="À revoir." tabindex="-1" hidden>
-            <p><strong></strong> Recherchez la référence dans l’ERP. Vérifiez qu’elle correspond à un seul brouillon de 1 299 €.</p>
+            <p><strong></strong> Contrôlez toutes les références de cette opportunité dans l’ERP. Clôturez le dossier seulement si vous trouvez un unique brouillon de 1 299 €.</p>
             <button type="button" class="next">Voir le bilan →</button>
           </div>
         </section>
         <section id="summary" hidden>
           <div class="slip">
-            <p class="label">Résultat attendu · Simulation</p>
-            <h2 tabindex="-1">Un seul brouillon après relance</h2>
-            <dl><div><dt>Avant l’accord</dt><dd>0 brouillon</dd></div><div><dt>Après la reprise</dt><dd>1 × 1 299 €</dd></div></dl>
-            <p class="receipt">Une seconde reprise renvoie le même reçu. L’ERP conserve un seul brouillon.</p>
+            <p class="label">Simulation ERP enregistrée · Choix de reprise</p>
+            <h2 tabindex="-1"></h2>
+            <dl><div><dt>Votre reprise</dt><dd></dd></div><div><dt>Workbench</dt><dd></dd></div></dl>
+            <p class="receipt"></p>
           </div>
           <div class="takeaway">
             <h3 data-ready="Quand autoriser la relance" data-gap="Première décision à revoir"></h3>
@@ -121,7 +123,7 @@
               </details>
             </li>
           </template>
-          <a class="next" href="#python">Reproduire la panne en Python&nbsp;↓</a>
+          <a class="next" href="../index.html?lang=fr&amp;replay=erp">Rejouer l’incident en 3D</a>
           <button type="button" id="restart">Recommencer</button>
         </section>
       </div>
@@ -152,6 +154,6 @@ python examples/adaptive_workbench.py</code></pre>
       </div>
     </section>
   </main>
-  <footer><span>Vos réponses restent sur cette page. L’atelier utilise un ERP simulé.</span><a href="https://github.com/alebgl77/ai-factory/issues/new?template=bug_report.yml">Signaler un blocage ↗</a></footer>
+  <footer><span>ERP simulé. Votre score reste ici. Le lien 3D reprend votre choix de référence.</span><a href="https://github.com/alebgl77/ai-factory/issues/new?template=bug_report.yml">Signaler un blocage ↗</a></footer>
 </body>
 </html>

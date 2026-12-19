@@ -164,15 +164,20 @@ class ReportedTokens(Input):
 class CommandIn(Input):
     revision: Revision
     action: Literal["assign", "authorize_start", "start", "block", "unblock", "report_usage", "submit",
-                    "approve", "request_changes", "cancel"]
+                    "approve", "request_changes", "cancel", "pause", "resume", "takeover"]
+    reason: Literal["unresponsive", "evidence_gap", "manual_review"] | None = None
     assignee: Assignee | None = None
     evidence: list[Evidence] | None = Field(default=None, max_length=8)
     tokens: ReportedTokens | None = None
 
     @model_validator(mode="after")
     def command_shape(self) -> CommandIn:
-        if (self.action == "assign") != (self.assignee is not None):
+        if (self.action in {"assign", "takeover"}) != (self.assignee is not None):
             raise ValueError("invalid assignment")
+        if self.action == "takeover" and (self.assignee is None or self.assignee.kind != "employee"):
+            raise ValueError("human assignee required")
+        if (self.action == "pause" and self.reason is None) or (self.action != "pause" and "reason" in self.model_fields_set):
+            raise ValueError("invalid pause reason")
         if "evidence" in self.model_fields_set and (self.action != "submit" or self.evidence is None):
             raise ValueError("unexpected evidence")
         if "tokens" in self.model_fields_set and (self.action not in {"report_usage", "submit"} or self.tokens is None):
@@ -263,7 +268,9 @@ class PortfolioContext:
     def require_agent(self, task: dict[str, Any], agent_id: str) -> None:
         if self.autonomy(task) == "blocked":
             raise PortfolioError("portfolio_agent_blocked", status=403)
-        if not self.ready_agent(task["unit"], agent_id):
+        if not self.ready_agent(task["unit"], agent_id) or task.get("required_usecase_id") not in (
+            None, self.agent_cases[agent_id]
+        ):
             raise PortfolioError("portfolio_assignee_unavailable", status=422)
 
     def can_block_unavailable_agent(self, task: dict[str, Any]) -> bool:
@@ -419,7 +426,8 @@ def snapshot(request: Request, access: Reader, limit: Annotated[int, Query(ge=1,
         "people": [{"id": person, "label": label, "unit": unit}
                    for (unit, person), label in sorted(ctx.people.items())
                    if unit in scope or (unit, person) in personal],
-        "agents": [{**agent, "runner_managed": agent["id"] in ctx.runner_agents,
+        "agents": [{**agent, "usecase_id": ctx.agent_cases[agent["id"]],
+                    "runner_managed": agent["id"] in ctx.runner_agents,
                     "runner_available": agent["id"] in ctx.runner_available}
                    for _, agent in sorted(ctx.agents.items())
                    if agent["unit"] in scope or agent["id"] in own_agents],
@@ -427,6 +435,7 @@ def snapshot(request: Request, access: Reader, limit: Annotated[int, Query(ge=1,
                   if ctx.global_admin or unit in ctx.participating_units],
         "capabilities": {
             "global_admin": ctx.global_admin,
+            "hybrid_tasks": True,
             "workbench_handoff": active_workbench(request.app) is not None,
             "roles_by_unit": {unit: sorted(roles) for unit, roles in ctx.roles.items()},
             "employee_id": next((identifier for _, kind, identifier in ctx.own if kind == "employee"), None),
@@ -510,7 +519,7 @@ def command_task(request: Request, task_id: EntityID, data: CommandIn, access: W
     def authorize(task: dict[str, Any]) -> None:
         _ensure_visible(ctx, task)
         unit = task["unit"]
-        if data.action == "assign":
+        if data.action in {"assign", "takeover"}:
             ctx.require_role(unit, "manager")
             assert data.assignee is not None
             if data.assignee.kind == "employee":
@@ -518,6 +527,13 @@ def command_task(request: Request, task_id: EntityID, data: CommandIn, access: W
                     raise PortfolioError("portfolio_assignee_unavailable", status=422)
             else:
                 ctx.require_agent(task, data.assignee.id)
+        elif data.action in {"pause", "resume"}:
+            ctx.require_role(unit, "manager")
+            assignee = task["assignee"] or {}
+            if assignee.get("kind") != "agent":
+                raise PortfolioError("invalid_transition")
+            if data.action == "resume":
+                ctx.require_agent(task, assignee["id"])
         elif data.action == "authorize_start":
             ctx.require_role(unit, "manager")
             assignee = task["assignee"] or {}
@@ -573,14 +589,18 @@ def delegate_task(request: Request, parent_id: EntityID, data: DelegationIn, acc
         _ensure_visible(ctx, parent)
         unit = parent["unit"]
         manager = "manager" in ctx.roles.get(unit, ())
-        if not manager and (data.mode != "automatic" or not ctx.agent_subject or not ctx.is_assignee(parent)):
+        if not manager and (data.mode != "automatic" or not ctx.is_assignee(parent)):
             raise PortfolioError("portfolio_forbidden", status=403)
 
         assignee = parent["assignee"] or {}
-        if assignee.get("kind") != "agent":
+        usecase = parent["project_usecase_id"]
+        parent_agent = None
+        if assignee.get("kind") == "agent":
+            parent_agent = assignee["id"]
+            ctx.require_agent(parent, parent_agent)
+        elif (assignee.get("kind") != "employee" or parent["execution"] != "human"
+              or (unit, assignee["id"]) not in ctx.people):
             raise PortfolioError("portfolio_parent_agent_required", status=422)
-        parent_agent = assignee["id"]
-        ctx.require_agent(parent, parent_agent)
         child_mode = "read_only" if parent["execution"] == "read_only" else "prepare"
         autonomy = ctx.autonomy_by_unit[unit][child_mode]
         if autonomy == "blocked":
@@ -588,16 +608,21 @@ def delegate_task(request: Request, parent_id: EntityID, data: DelegationIn, acc
         if autonomy != "autonomous" and not manager:
             raise PortfolioError("portfolio_start_requires_review", status=403)
 
+        def eligible(agent_id: str) -> bool:
+            return (agent_id != parent_agent and ctx.ready_agent(unit, agent_id)
+                    and (parent_agent is not None or usecase is None or ctx.agent_cases[agent_id] == usecase))
+
         if data.agent_id is not None:
-            if data.agent_id == parent_agent or not ctx.ready_agent(unit, data.agent_id):
+            if not eligible(data.agent_id):
                 raise PortfolioError("portfolio_assignee_unavailable", status=422)
             return data.agent_id
-        candidates = [agent_id for agent_id in ctx.agents if agent_id != parent_agent and ctx.ready_agent(unit, agent_id)]
+        candidates = [agent_id for agent_id in ctx.agents if eligible(agent_id)]
         if not candidates:
             raise PortfolioError("portfolio_assignee_unavailable", status=422)
+        preferred_case = ctx.agent_cases[parent_agent] if parent_agent is not None else usecase
         return min(candidates, key=lambda agent_id: (agent_id not in ctx.runner_available,
                                                       agent_id in ctx.runner_agents - ctx.runner_available,
-                                                      ctx.agent_cases[agent_id] != ctx.agent_cases[parent_agent],
+                                                      ctx.agent_cases[agent_id] != preferred_case,
                                                       child_load.get(agent_id, 0), agent_id))
 
     result = _store(request).delegate_task(

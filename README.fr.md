@@ -8,7 +8,7 @@ Dans l’usine 3D, ouvrez **Projets et tâches**. Suivez une mission, ses dépen
 
 **[Ouvrir l’usine 3D](https://alebgl77.github.io/ai-factory/?lang=fr)** · [Installation](#démarrage-local-sans-aucune-clé) · [Architecture](docs/fr/ARCHITECTURE.md) · [Technologies](#technologies) · [Documentation](docs/fr/README.md)
 
-**[L’ERP ne répond plus. Faut-il réessayer ?](https://alebgl77.github.io/ai-factory/docs/validation-agent.html)** Prenez trois décisions en 90 secondes environ, puis [reproduisez le résultat avec le SDK](docs/fr/ERP_BENCHMARK.md). Voyez pourquoi changer de référence crée un second brouillon dans l’ERP d’exemple.
+**[L’ERP ne répond plus. Faut-il réessayer ?](https://alebgl77.github.io/ai-factory/docs/validation-agent.html)** Prenez trois décisions en 90 secondes. [Rejouez les cinq scénarios en 3D](https://alebgl77.github.io/ai-factory/?lang=fr&replay=erp) et [reproduisez-les avec le SDK](docs/fr/ERP_BENCHMARK.md). Une nouvelle référence crée un second brouillon dans l’ERP de test.
 
 <a href="https://alebgl77.github.io/ai-factory/docs/validation-agent.html"><img src="dashboard/docs/identity/cover.jpg" width="1280" alt="AI Factory. L’ERP ne répond plus. Faut-il réessayer ? Trois décisions pour un seul brouillon de commande."></a>
 
@@ -17,7 +17,7 @@ Dans l’usine 3D, ouvrez **Projets et tâches**. Suivez une mission, ses dépen
 
 | Explorer la démo publique | À essayer |
 |---|---|
-| **Agents** | Ouvrez **Projets et tâches** dans la [démo 3D](https://alebgl77.github.io/ai-factory/?lang=fr). Dépliez une tâche pour suivre le travail délégué et sa consommation de tokens. |
+| **Agents** | Dans [Projets et tâches](https://alebgl77.github.io/ai-factory/?lang=fr), ouvrez la tâche de Camille pour déléguer une préparation. Sur le contrôle qualité, suspendez l’agent et confiez la suite à un membre de l’équipe. |
 | **Décisions** | Examinez un brouillon ERP fictif dans le [Compagnon de décision](https://alebgl77.github.io/ai-factory/companion/index.html?lang=fr&demo_case=DEMO-104&demo_revision=1). Saisissez un motif et retrouvez le reçu simulé dans l’historique. |
 | **Gouvernance** | [Ouvrez l’Observatoire des décisions](https://alebgl77.github.io/ai-factory/companion/index.html?lang=fr&view=observatory). Comparez trois niveaux d’autonomie sur le même brouillon, simulez une preuve manquante, puis examinez les coûts et exportez les preuves. |
 | **Modèles** | Lancez un scénario de routage dans le [Laboratoire de flux](https://alebgl77.github.io/ai-factory/docs/flow-lab.html?lang=fr) et consultez les estimations de tokens et de latence. |

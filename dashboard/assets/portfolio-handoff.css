@@ -1,0 +1,68 @@
+/* SPDX-License-Identifier: MIT */
+.portfolio .portfolio-guide {
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--border);
+}
+.portfolio .portfolio-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.portfolio .portfolio-reasons legend {
+  margin-block-end: 4px;
+  padding: 0;
+  font-weight: 650;
+}
+.portfolio .portfolio-reasons label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.portfolio .portfolio-reasons input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--portfolio-ink);
+}
+.portfolio .portfolio-scope {
+  margin: 0;
+  color: var(--muted);
+}
+.portfolio .portfolio-hold { color: var(--portfolio-warn) }
+.portfolio .portfolio-handover {
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--portfolio-ink);
+}
+.portfolio :is(.portfolio-actions, .portfolio-caption) .mini {
+  white-space: normal;
+  max-width: 100%;
+  min-height: 34px;
+  overflow-wrap: anywhere;
+}
+.portfolio .portfolio-detail:focus-visible {
+  outline: 2px solid var(--portfolio-ink);
+  outline-offset: 2px;
+}
+.portfolio .portfolio-form [type="submit"] {
+  font-weight: 700;
+  border-color: var(--portfolio-ink);
+  color: var(--portfolio-ink);
+}
+@media (pointer: coarse), (max-width: 660px) {
+  .portfolio :is(.portfolio-actions, .portfolio-caption) .mini,
+  .portfolio select, .portfolio input:not([type="radio"]) { min-height: 44px }
+  .portfolio .portfolio-reasons { flex-direction: column }
+  .portfolio .portfolio-reasons label { gap: 10px }
+}
