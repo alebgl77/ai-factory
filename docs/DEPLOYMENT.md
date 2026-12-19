@@ -26,18 +26,18 @@ Pour la pile simulée, suivez le [démarrage rapide Compose](https://github.com/
 
 ## Vérifier et installer une release
 
-Installez la [dernière release signée](https://github.com/alebgl77/ai-factory/releases/latest).
-La v1.3.0 est la première dont les images embarquent les correctifs listés dans le [changelog](https://github.com/alebgl77/ai-factory/blob/main/CHANGELOG.md#130-2026-12).
-Avant sa publication, utilisez la qualification depuis les sources ci-dessous plutôt que les
-images 1.2.1. Pour une API antérieure à 1.2.0, migrez ses clés LiteLLM avant de démarrer la
-nouvelle image. [Migration des clés](fr/SECURITY.md#14-guide-de-durcissement-pour-la-production)
+La [v1.3.0](https://github.com/alebgl77/ai-factory/releases/tag/v1.3.0) corrige quatre vulnérabilités des images de la v1.2.1. Consultez les [notes de la dernière version](https://github.com/alebgl77/ai-factory/releases/latest) avant une mise à niveau. Pour une API antérieure à la v1.2.0, [migrez les clés LiteLLM](fr/SECURITY.md#14-guide-de-durcissement-pour-la-production) avant le démarrage.
 
-Lorsqu'une release fournit le fichier **ai-factory-deploy-${TAG}.tar.gz**, récupérez tous ses fichiers d'actifs dans un même répertoire. Le bundle contient les fichiers Compose et les configurations du commit de la release, ainsi que **release-stack.json** et **docker-compose.release-lock.yml**. L'inventaire indique le commit source, le tag, la plateforme et l'image exacte de chaque service, y compris dans les profils optionnels. L'overlay verrouillé utilise les six images AI Factory signées et les digests de manifeste résolus pour les images des éditeurs tiers. La signature du bundle engage cet inventaire. Les signatures et attestations propres aux images AI Factory se vérifient séparément.
+Le manifeste signé `SHA256SUMS` couvre l’archive `ai-factory-deploy-${TAG}.tar.gz` et la liste `images.txt`. Vérifiez la signature et les empreintes avant d’extraire l’archive. `release-stack.json` identifie le commit, la plateforme et les images de chaque service. `docker-compose.release-lock.yml` fixe les empreintes des six images du projet et celles des services tiers, profils optionnels compris. La boucle finale vérifie la signature et les attestations de chaque image du projet.
 
-Définissez **TAG** à la version téléchargée, par exemple `TAG=v1.3.0`. Utilisez Bash, Cosign v3, GNU Coreutils et la CLI GitHub avec `gh attestation`. Connectez-vous avec `gh auth login` ou fournissez `GH_TOKEN` au script de vérification d’images via votre gestionnaire de secrets.
+Utilisez Bash, Cosign v3, GNU Coreutils et la CLI GitHub avec `gh attestation`. Connectez-vous avec `gh auth login` ou fournissez `GH_TOKEN` via votre gestionnaire de secrets. L’exemple utilise la v1.3.0. Pour une autre version, adaptez `TAG` et utilisez un répertoire neuf.
 
 ```sh
 set -euo pipefail
+TAG=v1.3.0
+mkdir -- "release-$TAG"
+gh release download "$TAG" --repo alebgl77/ai-factory --dir "release-$TAG"
+cd "release-$TAG"
 cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
   --certificate-identity "https://github.com/alebgl77/ai-factory/.github/workflows/release.yml@refs/tags/$TAG" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
@@ -71,7 +71,7 @@ Consignez le résultat du précontrôle sans le JSON de Compose, qui peut conten
 
 ## Qualifier depuis les sources
 
-Avant la publication du bundle signé correspondant, qualifiez le commit source exact dans un environnement isolé. Le commit `27800aa798d7bf21e7bec4ab57ffa4461e0465c3` est le socle testé pour Compose et Kubernetes. Pour un candidat plus récent, épinglez le clone au commit exact à qualifier. Conservez le commit et les références d’images dans le dossier de preuves. Construisez les images depuis ce clone et appliquez les mêmes politiques en lecture seule et le même précontrôle que sur la cible. [CI du socle](https://github.com/alebgl77/ai-factory/actions/runs/42431505134)
+Pour les modifications qui ne sont pas encore publiées, qualifiez le commit source exact dans un environnement isolé. Le commit `27800aa798d7bf21e7bec4ab57ffa4461e0465c3` est le socle testé pour Compose et Kubernetes. Pour un candidat plus récent, épinglez le clone au commit exact à qualifier. Conservez le commit et les références d’images dans le dossier de preuves. Construisez les images depuis ce clone et appliquez les mêmes politiques en lecture seule et le même précontrôle que sur la cible. [CI du socle](https://github.com/alebgl77/ai-factory/actions/runs/42431505134)
 
 ```sh
 set -euo pipefail

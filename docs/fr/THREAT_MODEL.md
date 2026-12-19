@@ -15,8 +15,7 @@ clé, les contrôles d'identité, de RBAC et des quatre yeux sont désactivés �
 dit (`security.status: demo`).
 
 Revue initiale du 4 novembre 2026, actualisée le 27 novembre pour les clés limitées de la
-passerelle et l'identité des images publiées. La preuve finale de publication de v1.2.0 reste
-attendue. À revoir pour chaque nouveau service, flux, fournisseur externe ou release qui touche
+passerelle et l'identité des images publiées. Le [workflow de publication de la v1.3.0](https://github.com/alebgl77/ai-factory/actions/runs/50523817721) a vérifié les six images et le manifeste signé le 19 décembre 2026. À revoir pour chaque nouveau service, flux, fournisseur externe ou release qui touche
 à la sécurité, et après tout incident.
 
 Sommaire : [1. Périmètre et hypothèses](#1-périmètre-et-hypothèses) ·

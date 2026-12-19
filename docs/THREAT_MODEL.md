@@ -14,7 +14,7 @@ the identity, RBAC and four-eyes controls are off by design, and the API says so
 (`security.status: demo`).
 
 Initial review 2026-11-04, updated 2026-11-27 for scoped gateway credentials and release image
-identity. Final v1.2.0 publication evidence is pending. Review again for every new service,
+identity. The [v1.3.0 release workflow](https://github.com/alebgl77/ai-factory/actions/runs/50523817721) verified all six images and the signed checksum manifest on 2026-12-19. Review again for every new service,
 data flow, external provider or release with security changes, and after any incident.
 
 Contents: [1. Scope and assumptions](#1-scope-and-assumptions) ·

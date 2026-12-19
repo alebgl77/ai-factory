@@ -16,7 +16,7 @@ Architecture et contexte : [SECURITY.md](SECURITY.md). Menaces et risques résid
 [THREAT_MODEL.md](THREAT_MODEL.md).
 
 Actualisé le 27 novembre 2026 pour les clés limitées de passerelle et l'identité des images.
-La preuve finale de publication de v1.2.0 reste attendue. L'identité, le réseau et la reprise
+Le [workflow de publication de la v1.3.0](https://github.com/alebgl77/ai-factory/actions/runs/50523817721) a vérifié les six images et le manifeste signé le 19 décembre 2026. L'identité, le réseau et la reprise
 exigent une validation sur la cible.
 
 ## Référentiels et identifiants

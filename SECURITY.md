@@ -119,40 +119,42 @@ attestation and two SBOM attestations (SPDX 2.3 and CycloneDX), and is verified 
 itself with the script below. The release also ships the SBOM files, the attestation bundles and
 a `SHA256SUMS` file that is signed keyless too.
 
-Requirements: [cosign](https://github.com/sigstore/cosign) v3 and the
-[GitHub CLI](https://cli.github.com/) (`gh attestation`). Pull and run images **by digest**: the
-release notes list the digest of every image.
+Use Bash, [cosign](https://github.com/sigstore/cosign) v3, GNU Coreutils and an authenticated
+[GitHub CLI](https://cli.github.com/) with `gh attestation`. The example verifies the
+[v1.3.0 release](https://github.com/alebgl77/ai-factory/releases/tag/v1.3.0) in a new directory.
+Choose the tag you intend to deploy. Only use image digests from the verified `images.txt`.
 
-```sh
-# 1. Signature: made by the release workflow of alebgl77/ai-factory, on a v* tag
-cosign verify ghcr.io/alebgl77/api:1.0.0 \
-  --certificate-identity-regexp '^https://github\.com/alebgl77/ai-factory/\.github/workflows/release\.yml@refs/tags/v' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-
-# 2. SLSA build provenance, then the SBOM attestations
-gh attestation verify oci://ghcr.io/alebgl77/api:1.0.0 --repo alebgl77/ai-factory
-gh attestation verify oci://ghcr.io/alebgl77/api:1.0.0 --repo alebgl77/ai-factory \
-  --predicate-type https://spdx.dev/Document/v2.3
-gh attestation verify oci://ghcr.io/alebgl77/api:1.0.0 --repo alebgl77/ai-factory \
-  --predicate-type https://cyclonedx.org/bom
-
-# 3. Release assets (SBOMs, attestation bundles): signed checksums
-gh release download v1.0.0 --repo alebgl77/ai-factory --dir release-v1.0.0
-cd release-v1.0.0
+```bash
+set -euo pipefail
+TAG=v1.3.0
+mkdir -- "release-$TAG"
+gh release download "$TAG" --repo alebgl77/ai-factory --dir "release-$TAG"
+cd "release-$TAG"
+signer="https://github.com/alebgl77/ai-factory/.github/workflows/release.yml@refs/tags/$TAG"
+issuer=https://token.actions.githubusercontent.com
 cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity-regexp '^https://github\.com/alebgl77/ai-factory/\.github/workflows/release\.yml@refs/tags/v' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+  --certificate-identity "$signer" --certificate-oidc-issuer "$issuer"
 sha256sum -c SHA256SUMS
+
+# Verify the API image from this release.
+image=$(grep -Ex 'ghcr\.io/alebgl77/api@sha256:[a-f0-9]{64}' images.txt)
+cosign verify "$image" --certificate-identity "$signer" --certificate-oidc-issuer "$issuer"
+for predicate in https://slsa.dev/provenance/v1 https://spdx.dev/Document/v2.3 https://cyclonedx.org/bom; do
+  gh attestation verify "oci://$image" --repo alebgl77/ai-factory \
+    --signer-workflow alebgl77/ai-factory/.github/workflows/release.yml \
+    --deny-self-hosted-runners --predicate-type "$predicate"
+done
 ```
 
-All image checks at once (signature, provenance, both SBOMs; signer workflow pinned, self-hosted
-runners refused), the same script the release workflow runs before it publishes:
+To repeat the release workflow's four image checks from the repository root, run the
+command below. The example uses the API digest from v1.3.0. For a different image, copy
+its complete reference from the verified list.
 
 ```sh
-.github/scripts/verify_image.sh ghcr.io/alebgl77/api@sha256:<digest>
+bash .github/scripts/verify_image.sh ghcr.io/alebgl77/api@sha256:eccaaf77c420032c6b2d5f31af6ede5136f478a45859b7d0bb1918d1f51e9f03
 ```
 
-Replace `api` with the image you deploy and `1.0.0` with the version. Third-party images of the
+Third-party images of the
 stack (Caddy, LiteLLM, Langfuse, Grafana...) are not signed by this project: they are pinned by
 version in `docker-compose.yml`, listed with their licence in `licenses/third_party.yaml`, and
 their scan results are in [compose/README.md](compose/README.md#image-scan-trivy).
@@ -285,16 +287,20 @@ CycloneDX), et le workflow la vérifie lui-même avec le script ci-dessous. La r
 aussi les fichiers SBOM, les bundles d'attestation et un fichier `SHA256SUMS`, lui aussi signé
 sans clé.
 
-Prérequis : [cosign](https://github.com/sigstore/cosign) v3 et la
-[CLI GitHub](https://cli.github.com/) (`gh attestation`). Tirez et exécutez les images **par
-digest** : les notes de release donnent le digest de chaque image. Les commandes sont celles de la
-[section anglaise](#verify-a-release) ; en une fois, pour une image :
+Utilisez Bash, [cosign](https://github.com/sigstore/cosign) v3, GNU Coreutils et une
+[CLI GitHub](https://cli.github.com/) authentifiée avec `gh attestation`.
+Les [commandes de vérification](#verify-a-release) téléchargent les fichiers de la
+[v1.3.0](https://github.com/alebgl77/ai-factory/releases/tag/v1.3.0), contrôlent l’identité du signataire et
+vérifient les empreintes avant de lire `images.txt`. Adaptez `TAG` à la version à déployer.
+
+Depuis la racine du dépôt, cette commande reproduit les quatre contrôles du workflow
+pour l’API de la v1.3.0. Pour une autre image, copiez sa référence complète depuis la liste vérifiée.
 
 ```sh
-.github/scripts/verify_image.sh ghcr.io/alebgl77/api@sha256:<digest>
+bash .github/scripts/verify_image.sh ghcr.io/alebgl77/api@sha256:eccaaf77c420032c6b2d5f31af6ede5136f478a45859b7d0bb1918d1f51e9f03
 ```
 
-Remplacez `api` par l'image déployée et `1.0.0` par la version. Les images tierces de la stack
+Les images tierces de la stack
 (Caddy, LiteLLM, Langfuse, Grafana...) ne sont pas signées par ce projet : elles sont épinglées par
 version dans `docker-compose.yml`, listées avec leur licence dans `licenses/third_party.yaml`, et
 leurs résultats d'analyse figurent dans [compose/README.fr.md](compose/README.fr.md).
