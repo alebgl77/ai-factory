@@ -116,7 +116,7 @@ Evidence can reference a file, support or work item with `{kind, label, ref}`, w
 
 ## Operations
 
-- For the current pilot, use the [matching signed deployment bundle](DEPLOYMENT.en.md#verify-and-install-a-release) once published. Before then, [qualify the exact source checkout](DEPLOYMENT.en.md#qualify-from-source) with locally built images.
+- For the pilot, [verify and install the deployment bundle](DEPLOYMENT.en.md#verify-and-install-a-release) from [v1.3.0](https://github.com/alebgl77/ai-factory/releases/tag/v1.3.0). For later unreleased changes, [qualify the exact source checkout](DEPLOYMENT.en.md#qualify-from-source) with locally built images.
 - Run the [security preflight](SECURITY.md#14-production-hardening-guide) with the same Compose files and profiles used on the target. Pass the resolved JSON directly to the script because it can contain secrets.
 - With synthetic data, verify role separation, cross-BU denial, successful sub-agent execution, model outage and restart between a Workbench decision and its appearance in the Portfolio.
 - Back up `api-state` in a controlled window with the API stopped or through a snapshot consistent across both databases. Keep the restore point, versions and policies together. Rehearse the restoration on an isolated network.

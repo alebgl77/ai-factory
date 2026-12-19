@@ -1,6 +1,6 @@
 # Revue de sécurité avant un déploiement en entreprise
 
-Revue initiale du 6 novembre 2026. État des corrections actualisé le 27 novembre 2026.
+Revue initiale du 6 novembre 2026. Preuves de publication actualisées le 19 décembre 2026.
 La pile est exploitable en démonstration. Avant une exposition en entreprise, les
 contrôles de configuration et de publication doivent s'accompagner d'une recette sur le tenant
 cible et de preuves de reprise. Cette revue couvre la pile Compose et les releases `linux/amd64`.
@@ -30,7 +30,7 @@ cible et de preuves de reprise. Cette revue couvre la pile Compose et les releas
   nouvelle revue. Faire revoir les dossiers actifs lors de la migration avant la mise en service.
 - **Autorisation de publication.** Avant les builds, le workflow de release vérifie le tag,
   l'ascendance sur la branche par défaut et le changelog. Il exige ensuite que la dernière
-  exécution `push` de `ci.yml`, `security.yml` et `codeql.yml` sur cette branche, pour le SHA exact
+  exécution `push` de `ci.yml`, `security.yml`, `codeql.yml` et `fuzzing.yml` sur cette branche, pour le SHA exact
   du commit pointé par le tag, soit terminée avec succès. Une exécution absente, en cours ou en
   échec, ou une erreur de lecture GitHub, bloque la release. Le précontrôle n'écrit pas sur GitHub.
 
@@ -62,16 +62,16 @@ par le job de configuration en CI. [Guide de durcissement](fr/SECURITY.md#14-gui
 
 ## Conditions encore à remplir
 
-Au 27 novembre, le code de préparation de la v1.2.0 remplace la clé maître de l'API par
+Depuis la [v1.2.0](https://github.com/alebgl77/ai-factory/releases/tag/v1.2.0), l’API utilise
 `LITELLM_TELEMETRY_KEY` et la clé facultative `LITELLM_INFERENCE_KEY`, avec variantes `_FILE`.
 `LITELLM_ADMIN_KEY_SHA256` est exigé avec ces clés ou les liaisons Portfolio. Le démarrage
 refuse la clé administrative et les clés réutilisées. Le workflow construit chaque image une
 fois, analyse son identifiant local, vérifie et analyse le digest de quarantaine, puis vérifie
-signatures et attestations avant la promotion du même manifeste. Les nouvelles preuves de
-clés limitées et d'identité de publication attendent encore leur exécution CI sur Ubuntu.
-La validation du tenant réel et la publication de v1.2.0 restent à effectuer.
+signatures et attestations avant la promotion du même manifeste. La [CI de la v1.3.0](https://github.com/alebgl77/ai-factory/actions/runs/50523050035)
+a validé les clés limitées sur la pile de test et l’[identité des images](https://github.com/alebgl77/ai-factory/actions/runs/50523050035/job/155892455107).
+La validation sur le tenant réel reste à effectuer.
 
-Les réglages GitHub actifs imposent 21 contrôles et une branche `main` à jour. Les tags `v*`
+Les réglages GitHub actifs imposent [22 contrôles](https://github.com/alebgl77/ai-factory/actions/runs/50523050045/job/155892454567) et une branche `main` à jour. Les tags `v*`
 sont protégés contre la modification et la suppression. Les alertes et correctifs automatiques
 Dependabot sont activés. Les releases et leurs pièces jointes restent modifiables, selon le
 périmètre de protection retenu. Vérifier les signatures et les digests à chaque téléchargement.
@@ -82,9 +82,9 @@ périmètre de protection retenu. Vérifier les signatures et les digests à cha
 | Avant exposition | Avec Docker Engine antérieur à 28.0.0, un autre hôte sur le même segment de niveau 2 peut atteindre des ports publiés sur la boucle locale. | Utiliser une version maintenue de Docker Engine à partir de 28.0.0. Depuis un autre hôte sur le même segment, vérifier que les ports réservés à la boucle locale restent injoignables. [Ports Docker](https://docs.docker.com/engine/network/port-publishing/) |
 | Avant production | Les nouvelles clés limitées doivent être provisionnées sur la passerelle cible. | Migrer les secrets de l'API et les liaisons Portfolio. Vérifier que les clés refusent l'administration et les alias distants et que la télémétrie ne peut pas lancer d'inférence. [Configuration](GATEWAY_SECURITY.md) |
 | Avant activation d'une démonstration Workbench | Le mode `protected_demo` peut conserver le message brut d'une demande escaladée dans un dossier partagé de démonstration. | Réserver ce mode aux données synthétiques. Pour le parcours privé `portfolio`, appliquer les politiques de BU, la minimisation et la rétention, puis tester les refus inter-BU et l'absence de données sensibles dans les traces. |
-| Avant première release d'entreprise | La construction unique et la promotion du digest vérifié sont implémentées. La preuve complète de cette nouvelle chaîne attend une exécution de publication. | Vérifier le succès CI puis les scans, signatures et attestations du candidat v1.2.0. Conserver les digests et les preuves de refus en cas de divergence. |
-| Avant première release d'entreprise | Les tests `sim` de la pile et SSO avec IdP de test sont déclenchés manuellement. Un succès antérieur ne couvre pas le commit ou les images d'une release ultérieure. | Exiger ces tests sur le candidat et conserver leurs résultats avec les digests publiés. Le [run historique](https://github.com/alebgl77/ai-factory/actions/runs/42110756671) valide le scénario de test sur un commit antérieur. |
-| Avant déploiement reproductible | Les images tierces de Compose sont référencées par des tags modifiables. La CI Trivy des images couvre les six images du projet et le bilan tiers documenté n'inclut pas vLLM. | Verrouiller les références de production par digest, scanner celles des profils retenus, dont vLLM si activé, et valider une installation sans reconstruction. |
+| Avant installation | Le [workflow de la v1.3.0](https://github.com/alebgl77/ai-factory/actions/runs/50523817721) a vérifié les six images avant de publier leurs références. | Vérifier le manifeste signé, les signatures et les attestations des images récupérées sur la cible. Conserver les empreintes et le résultat des contrôles. |
+| Avant mise en service | La CI du commit publié a validé [la pile simulée](https://github.com/alebgl77/ai-factory/actions/runs/50523050035/job/155892745293) et [le SSO avec un fournisseur de test](https://github.com/alebgl77/ai-factory/actions/runs/50523050035/job/155892745308). Les tests dépendent des fichiers modifiés et peuvent être lancés manuellement. | Refaire la recette avec les images et le fournisseur d’identité de la cible. Conserver les résultats avec les empreintes déployées. |
+| Avant déploiement reproductible | Dans l’archive de la v1.3.0, les 27 références de `release-stack.json` concordent avec celles de `docker-compose.release-lock.yml`. Les analyses d’images du projet couvrent les six images construites ici. | Appliquer le verrou en dernier, analyser les images tierces des profils retenus, dont vLLM si activé, et valider une installation sans reconstruction. |
 | Gouvernance du dépôt | Les contrôles stricts de `main` et la protection des tags sont actifs. Le dépôt reste maintenu par une seule personne et les releases restent modifiables. Un tag créé sur un ancien commit peut utiliser un workflow antérieur. | Désigner un second mainteneur avant d'exiger sa revue, limiter les créateurs de tags aux responsables des releases et ne publier que depuis le commit qualifié avec les contrôles actuels. Vérifier les artefacts signés lors de chaque installation. |
 | Exploitation | La chaîne de hachage de l'audit aide à détecter une altération. La conservation, l'export protégé et la restauration dépendent de l'exploitant. | Définir la rétention des journaux et dossiers, envoyer les événements au SIEM, sauvegarder hors site avec immutabilité pour l'audit, puis restaurer et vérifier la chaîne avec `python -m app.audit verify`. Conserver une preuve de restauration et les délais mesurés. |
 

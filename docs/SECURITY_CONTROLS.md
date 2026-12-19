@@ -14,8 +14,7 @@ help a security team assess the stack and reuse the evidence in its own complian
 Architecture and context: [SECURITY.md](SECURITY.md). Threats and residual risks:
 [THREAT_MODEL.md](THREAT_MODEL.md).
 
-Updated 2026-11-27 for scoped gateway credentials and release image identity. The final v1.2.0
-publication proof is pending. Tenant identity, network restrictions and recovery need target evidence.
+Updated 2026-11-27 for scoped gateway credentials and release image identity. The [v1.3.0 release workflow](https://github.com/alebgl77/ai-factory/actions/runs/50523817721) verified all six images and the signed checksum manifest on 2026-12-19. Tenant identity, network restrictions and recovery need target evidence.
 
 ## Frameworks and identifiers
 

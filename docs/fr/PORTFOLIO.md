@@ -118,7 +118,7 @@ Les preuves peuvent référencer un fichier, un support ou un travail via `{kind
 
 ## Exploitation
 
-- Pour le pilote actuel, utilisez le [bundle signé correspondant](../DEPLOYMENT.md#vérifier-et-installer-une-release) dès sa publication. D’ici là, [qualifiez le clone au commit exact](../DEPLOYMENT.md#qualifier-depuis-les-sources) avec des images construites localement.
+- Pour le pilote, suivez le [guide de vérification et d’installation](../DEPLOYMENT.md#vérifier-et-installer-une-release) de la [v1.3.0](https://github.com/alebgl77/ai-factory/releases/tag/v1.3.0). Pour des changements ultérieurs non publiés, [qualifiez le commit exact](../DEPLOYMENT.md#qualifier-depuis-les-sources) avec des images construites localement.
 - Exécutez le [précontrôle de sécurité](https://github.com/alebgl77/ai-factory/blob/main/docs/fr/SECURITY.md#14-guide-de-durcissement-pour-la-production) avec les mêmes fichiers Compose et profils que la cible. Le JSON peut contenir des secrets. Transmettez-le directement au script.
 - Qualifiez la séparation des rôles, un refus inter-BU, un succès de sous-agent, une panne de modèle et un redémarrage entre la décision Workbench et son affichage dans le portefeuille. Utilisez des données synthétiques.
 - Sauvegardez le volume `api-state` pendant une fenêtre maîtrisée, avec l’API arrêtée ou un mécanisme d’instantané cohérent pour les deux bases. Conservez le point de restauration, les versions et les politiques ensemble. Testez la restauration sur un réseau isolé avant tout retour en service.

@@ -26,18 +26,18 @@ For the simulated stack, follow the [Compose quick start](https://github.com/ale
 
 ## Verify and install a release
 
-Install the [latest signed release](https://github.com/alebgl77/ai-factory/releases/latest).
-v1.3.0 is the first release whose images carry the fixes listed in the [changelog](https://github.com/alebgl77/ai-factory/blob/main/CHANGELOG.md#130-2026-12).
-Until it is published, use the source qualification path below rather than the 1.2.1 images.
-For an API older than 1.2.0, migrate to scoped LiteLLM credentials before starting the new
-image. [Credential migration](SECURITY.md#14-production-hardening-guide)
+[v1.3.0](https://github.com/alebgl77/ai-factory/releases/tag/v1.3.0) fixes four vulnerabilities in the v1.2.1 images. Review the [latest release notes](https://github.com/alebgl77/ai-factory/releases/latest) before upgrading. For an API older than v1.2.0, [migrate to scoped LiteLLM credentials](SECURITY.md#14-production-hardening-guide) before startup.
 
-When the release includes **ai-factory-deploy-${TAG}.tar.gz**, download all its assets into one directory. The archive contains the release commit's Compose files and configuration, **release-stack.json** and **docker-compose.release-lock.yml**. The inventory records the commit, tag, platform and exact service images, including optional profiles. The overlay pins the six signed AI Factory images and the resolved third-party manifest digests. The signed checksums cover the archive and its inventory. Verify image signatures and attestations separately.
+The signed `SHA256SUMS` manifest covers `ai-factory-deploy-${TAG}.tar.gz` and `images.txt`. Verify its signature and the checksums before extraction. `release-stack.json` records the commit, platform and service images. `docker-compose.release-lock.yml` pins all six project images and the third-party images by digest, including optional profiles. The final loop verifies signatures and attestations for the project images.
 
-Set **TAG** to the downloaded version, for example `TAG=v1.3.0`. Use Bash, Cosign v3, GNU Coreutils and the GitHub CLI with `gh attestation`. Sign in with `gh auth login` or provide `GH_TOKEN` through your secret manager for the image verification script.
+Use Bash, Cosign v3, GNU Coreutils and the GitHub CLI with `gh attestation`. Sign in with `gh auth login` or provide `GH_TOKEN` through your secret manager. The example uses v1.3.0. For a different release, change `TAG` and start in a fresh directory.
 
 ```sh
 set -euo pipefail
+TAG=v1.3.0
+mkdir -- "release-$TAG"
+gh release download "$TAG" --repo alebgl77/ai-factory --dir "release-$TAG"
+cd "release-$TAG"
 cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
   --certificate-identity "https://github.com/alebgl77/ai-factory/.github/workflows/release.yml@refs/tags/$TAG" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
@@ -69,7 +69,7 @@ Record the result without the resolved Compose JSON, which can contain secrets. 
 
 ## Qualify from source
 
-Before a matching signed bundle ships, qualify the exact source commit in an isolated environment. Commit `27800aa798d7bf21e7bec4ab57ffa4461e0465c3` is the demonstrated Compose and Kubernetes baseline. For a newer candidate, pin the checkout to the exact commit being qualified and retain the commit and image identities in the evidence. Build from that checkout and use the same read-only policies and preflight as for the target. [Baseline CI](https://github.com/alebgl77/ai-factory/actions/runs/42431505134)
+For unreleased changes, qualify the exact source commit in an isolated environment. Commit `27800aa798d7bf21e7bec4ab57ffa4461e0465c3` is the demonstrated Compose and Kubernetes baseline. For a newer candidate, pin the checkout to the exact commit being qualified and retain the commit and image identities in the evidence. Build from that checkout and use the same read-only policies and preflight as for the target. [Baseline CI](https://github.com/alebgl77/ai-factory/actions/runs/42431505134)
 
 ```sh
 set -euo pipefail
