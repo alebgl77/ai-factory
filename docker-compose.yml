@@ -783,7 +783,7 @@ services:
     logging: *logging
 
   valkey:
-    image: valkey/valkey:9.2.0-alpine
+    image: valkey/valkey:9.2.2-alpine
     <<: *hardening
     restart: unless-stopped
     # uid 999 / gid 1000 = valkey user of the image: no root step, no setpriv.
