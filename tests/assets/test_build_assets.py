@@ -13,7 +13,9 @@ from pathlib import Path
 import pytest
 
 PIL = pytest.importorskip("PIL")
-from PIL import Image, ImageDraw  # noqa: E402
+from PIL import Image, ImageDraw, UnidentifiedImageError  # noqa: E402
+
+from scripts import build_assets  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "build_assets.py"
@@ -44,6 +46,38 @@ def test_check_mode_writes_nothing(tmp_path):
     res = _run(tmp_path / "src", tmp_path / "out", "--check")
     assert "center-cropped" in res.stdout
     assert not (tmp_path / "out" / "assets.js").exists()
+
+
+@pytest.mark.parametrize("ext", [".png", ".jpg", ".jpeg", ".webp"])
+def test_supported_source_formats(tmp_path, ext):
+    Image.new("RGB", (768, 512), "grey").save(tmp_path / f"art-3{ext}")
+    out = tmp_path / "out"
+    _run(tmp_path, out)
+    assert _decode(_bundle(out)["items"]["art-3"]).size == (1200, 800)
+
+
+@pytest.mark.parametrize("args", [(), ("--check",)])
+def test_disguised_tiff_is_rejected_before_writing(tmp_path, args):
+    path = tmp_path / "art-3.png"
+    Image.new("RGB", (768, 512)).save(path, format="TIFF")
+    out = tmp_path / "out"
+    with pytest.raises(subprocess.CalledProcessError) as error:
+        _run(tmp_path, out, *args)
+    assert path.name in error.value.stderr
+    assert "PNG, JPEG or WebP" in error.value.stderr
+    assert "Traceback" not in error.value.stderr
+    assert not out.exists()
+
+
+def test_process_rechecks_format_after_validation(tmp_path):
+    spec = next(s for s in build_assets.SPEC if s["id"] == "art-3")
+    path = tmp_path / "art-3.png"
+    image = Image.new("RGB", (768, 512))
+    image.save(path)
+    assert build_assets.validate(spec, path) == []
+    image.save(path, format="TIFF")
+    with pytest.raises(UnidentifiedImageError):
+        build_assets.process(spec, path)
 
 
 def test_texture_becomes_tileable(tmp_path):
