@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 
 try:
-    from PIL import Image, ImageChops, ImageOps
+    from PIL import Image, ImageChops, ImageOps, UnidentifiedImageError
 except ImportError:  # pragma: no cover - explained to the user
     sys.exit("Pillow is required: pip install -r scripts/requirements-assets.txt")
 
@@ -57,6 +57,7 @@ SPEC: list[dict] = [
     {"id": "hero-isometric", "kind": "image", "aspect": 1.5, "size": (1280, 853)},
 ]
 EXTS = (".png", ".jpg", ".jpeg", ".webp")
+SOURCE_FORMATS = ("PNG", "JPEG", "WEBP")
 MAGENTA = (255, 0, 255)
 
 
@@ -196,8 +197,8 @@ def webp(img: Image.Image, quality: int = 80) -> bytes:
 
 
 def process(spec: dict, path: Path) -> list[tuple[str, Image.Image, int]]:
-    img = Image.open(path)
-    img = ImageOps.exif_transpose(img)
+    with Image.open(path, formats=SOURCE_FORMATS) as source:
+        img = ImageOps.exif_transpose(source)
     kind, size = spec["kind"], spec["size"]
     if kind == "texture":
         im = center_crop(img.convert("RGB"), 1.0).resize(size, Image.LANCZOS)
@@ -223,7 +224,7 @@ def process(spec: dict, path: Path) -> list[tuple[str, Image.Image, int]]:
 
 def validate(spec: dict, path: Path) -> list[str]:
     issues = []
-    with Image.open(path) as im:
+    with Image.open(path, formats=SOURCE_FORMATS) as im:
         w, h = im.size
     if min(w, h) < 512:
         issues.append(f"{path.name}: resolution too low ({w}×{h}, minimum 512 px)")
@@ -285,4 +286,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except UnidentifiedImageError as exc:
+        sys.exit(f"{exc}. Expected a PNG, JPEG or WebP image.")
