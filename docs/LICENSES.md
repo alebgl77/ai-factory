@@ -34,7 +34,7 @@ tools, policy); the check is `scripts/check_licenses.py` (run by the license job
 | MIT, BSD-2/3-Clause, ISC, PSF-2.0, PostgreSQL | FastAPI, Pydantic, PyYAML, httpx, Uvicorn, Starlette, typing-extensions, LiteLLM (core), Langfuse (core), Ollama, nginx, PostgreSQL, Valkey, Three.js | linked libraries, images, code embedded at build time | yes | keep the copyright and license notices (Three.js: `LICENSE` copied to `/vendor/three` and the `@license` header of the files) |
 | Apache-2.0 | prometheus-client, opentelemetry-api, tzdata, Caddy, Prometheus, Alloy, Qdrant, ClickHouse, SeaweedFS, vLLM, dcgm-exporter, submodules open-shadow-ai and openspanguard | linked libraries, images, submodules | yes | keep `LICENSE` and `NOTICE` when redistributing; flag modified files (none here) |
 | MPL-2.0 | `certifi` (dependency of httpx) | linked library, **unmodified** | yes | if an MPL file were modified, publish that modified file under MPL-2.0 |
-| AGPL-3.0 | Grafana OSS 13.0.2, Loki 3.7.11 | **separate service**, official unmodified image, network calls | yes, with no effect on the repository's license | state the license and the source (done in `licenses/third_party.yaml`); if modified, see below |
+| AGPL-3.0 | Grafana OSS 13.4.0, Loki 3.7.11 | **separate service**, official unmodified image, network calls | yes, with no effect on the repository's license | state the license and the source (done in `licenses/third_party.yaml`); if modified, see below |
 | GPL-2.0 / GPL-3.0 / LGPL | packages of the base images (BusyBox, Bash, coreutils, glibc…) | aggregate in the images, no linking with our code | yes (mere aggregation) | if you **publish** built images, provide access to the sources of these packages (Debian / Alpine source archives) |
 | MIT license with commercial directories | LiteLLM (`enterprise/`), Langfuse (`ee` directories) | separate service, **without a license key** | yes | do not set `LITELLM_LICENSE` or `LANGFUSE_EE_LICENSE_KEY`: the commercial features stay inactive |
 | NVIDIA proprietary licenses (CUDA) | libraries of the `vllm/vllm-openai` and `nvidia/dcgm-exporter` images (`local-gpu` profile) | official images pulled by the user, not redistributed | yes | accept the NVIDIA terms on the GPU machine; do not republish these images |
@@ -43,7 +43,7 @@ tools, policy); the check is `scripts/check_licenses.py` (run by the license job
 ## Why Grafana and Loki (AGPL-3.0) do not "contaminate" the repository
 
 - **What the repository does**: `docker-compose.yml` references the official images
-  `grafana/grafana-oss:13.0.2` and `grafana/loki:3.7.11`. It gives them configuration
+  `grafana/grafana:13.4.0` and `grafana/loki:3.7.11`. It gives them configuration
   (environment variables, provisioning files, JSON dashboards versioned in
   `compose/grafana/dashboards/`). The aggregation API calls the Grafana HTTP API with the token
   of a *Viewer* service account, server side; Alloy pushes logs to Loki over HTTP. Plugin
@@ -79,7 +79,7 @@ In case of modification:
 5. respect the Grafana trademarks (do not present the *fork* as a Grafana Labs product).
 
 Grafana Enterprise is distributed under another (proprietary) license: the factory uses
-`grafana/grafana-oss`.
+`grafana/grafana`.
 
 ## Three.js (MIT), embedded at build time
 
