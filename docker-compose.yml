@@ -353,7 +353,7 @@ services:
   grafana:
     # grafana/grafana is the OSS (AGPLv3) image; grafana/grafana-oss stopped receiving
     # releases after 13.0.2 (Grafana documentation, "Run Grafana Docker image").
-    image: grafana/grafana:13.3.0
+    image: grafana/grafana:13.4.0
     <<: *hardening
     restart: unless-stopped
     read_only: true
@@ -603,7 +603,7 @@ services:
     logging: *logging
 
   qdrant:
-    image: qdrant/qdrant:v1.20.0-unprivileged
+    image: qdrant/qdrant:v1.20.3-unprivileged
     <<: *hardening
     restart: unless-stopped
     read_only: true
@@ -783,7 +783,7 @@ services:
     logging: *logging
 
   valkey:
-    image: valkey/valkey:9.2.0-alpine
+    image: valkey/valkey:9.2.2-alpine
     <<: *hardening
     restart: unless-stopped
     # uid 999 / gid 1000 = valkey user of the image: no root step, no setpriv.
@@ -818,7 +818,7 @@ services:
     logging: *logging
 
   seaweedfs:
-    image: chrislusf/seaweedfs:4.56
+    image: chrislusf/seaweedfs:4.57
     <<: *hardening
     restart: unless-stopped
     # uid/gid 1000 = seaweed user of the image: the image entrypoint skips its root step.
