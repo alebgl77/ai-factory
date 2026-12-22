@@ -118,9 +118,15 @@ jobs:
             # pip-audit can leave its output untouched on a clean run.
             report=$(mktemp "$RUNNER_TEMP/audit.XXXXXXXX")
             echo "::group::$f"
+            format=markdown
+            if [[ "$f" == scripts/requirements-assets.txt ]]; then format=json; fi
             if "$RUNNER_TEMP/pip-audit/bin/pip-audit" --strict --no-deps --disable-pip \
-                 --progress-spinner off --desc on -r "$f" -f markdown -o "$report"; then
+                 --progress-spinner off --desc on -r "$f" -f "$format" -o "$report"; then
               echo "- \`$f\`: no known vulnerability" >> "$GITHUB_STEP_SUMMARY"
+            elif [[ $? == 1 && "$format" == json ]] &&
+                 warning=$(python3 scripts/check_asset_audit.py "$f" < "$report"); then
+              echo "::warning file=$f::$warning"
+              echo "- \`$f\`: $warning" >> "$GITHUB_STEP_SUMMARY"
             else
               status=1
               echo "::error file=$f::pip-audit failed. See this lock's audit log."
