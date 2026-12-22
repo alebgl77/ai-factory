@@ -1,6 +1,8 @@
 """Durable, private Workbench decisions for exact Portfolio handoffs."""
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from threading import Event
 
 import pytest
 
@@ -50,6 +52,47 @@ def queue(api, identity=REVIEWER):
     response = api.get(f"{WORKBENCH}/cases", headers=identity)
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def test_queue_waits_for_first_workbench_binding(tmp_path, monkeypatch):
+    api = client(tmp_path)
+    submit_sensitive(api)
+    store = api.app.state.workbench.store
+    connect = store._connect
+    created, resume = Event(), Event()
+
+    def pause_before_schema():
+        # The file exists but the writer has not yet committed the workspace binding.
+        created.set()
+        assert resume.wait(5)
+        return connect()
+
+    monkeypatch.setattr(store, "_connect", pause_before_schema)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        writer = pool.submit(reconcile_portfolio_reviews, api.app)
+        try:
+            assert created.wait(5) and store.path.exists()
+            reader = pool.submit(queue, api)
+            with pytest.raises(TimeoutError):
+                reader.result(timeout=0.2)
+        finally:
+            resume.set()
+        writer.result(timeout=5)
+        # A snapshot can precede the first case, but must never see a partial schema.
+        assert reader.result(timeout=5)["cases"] in ([], queue(api)["cases"])
+    [case] = queue(api)["cases"]
+    assert case["status"] == "waiting_review" and case["can_decide"]
+
+
+def test_queue_rejects_an_unbound_file(tmp_path):
+    api = client(tmp_path)
+    path = api.app.state.workbench.store.path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.touch()
+    response = api.get(f"{WORKBENCH}/cases", headers=REVIEWER)
+    assert response.status_code == 503
+    assert response.json() == {"detail": "workbench_unavailable"}
+    assert path.stat().st_size == 0
 
 
 def decision(api, case, outcome="approve", *, identity=REVIEWER, status=200, **patch):

@@ -45,7 +45,7 @@ images:
     source: https://github.com/prometheus/prometheus
   - service: grafana
     image: grafana/grafana
-    tag: 13.3.0
+    tag: 13.4.0
     spdx: AGPL-3.0-only
     license: "AGPL-3.0 (OSS edition: separate service, unmodified official image, queried through its HTTP API)"
     usage: separate-service
@@ -70,7 +70,7 @@ images:
     source: https://github.com/grafana/alloy
   - service: qdrant
     image: qdrant/qdrant
-    tag: v1.20.0-unprivileged
+    tag: v1.20.3-unprivileged
     spdx: Apache-2.0
     license: Apache-2.0
     usage: separate-service
@@ -156,7 +156,7 @@ images:
     source: https://github.com/ClickHouse/ClickHouse
   - service: valkey
     image: valkey/valkey
-    tag: 9.2.0-alpine
+    tag: 9.2.2-alpine
     spdx: BSD-3-Clause
     license: "BSD-3-Clause (replaces Redis ≥ 7.4, licensed under RSALv2/SSPLv1/AGPLv3)"
     usage: separate-service
@@ -164,7 +164,7 @@ images:
     source: https://github.com/valkey-io/valkey
   - service: seaweedfs
     image: chrislusf/seaweedfs
-    tag: "4.56"
+    tag: "4.57"
     spdx: Apache-2.0
     license: "Apache-2.0 (S3 API, replaces MinIO, licensed under AGPLv3)"
     usage: separate-service

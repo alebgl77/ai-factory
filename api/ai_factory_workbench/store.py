@@ -172,11 +172,16 @@ class Store:
     def read_existing(self) -> Iterator[sqlite3.Connection | None]:
         """Read a bound snapshot without creating or migrating the store."""
         uri = f"{self.path.resolve().as_uri()}?mode=ro"
-        try:
-            connection = sqlite3.connect(uri, uri=True, timeout=5, isolation_level=None)
-        except sqlite3.OperationalError as error:
-            if error.sqlite_errorcode != sqlite3.SQLITE_CANTOPEN or self.path.exists():
-                raise
+        # A first writer creates the file before committing the workspace binding.
+        # Serialize opening the file with that initialization, never the caller's read.
+        with self._initialization_lock:
+            try:
+                connection = sqlite3.connect(uri, uri=True, timeout=5, isolation_level=None)
+            except sqlite3.OperationalError as error:
+                if error.sqlite_errorcode != sqlite3.SQLITE_CANTOPEN or self.path.exists():
+                    raise
+                connection = None
+        if connection is None:
             yield None
             return
         with closing(connection):
