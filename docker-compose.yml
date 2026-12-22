@@ -746,7 +746,7 @@ services:
     logging: *logging
 
   clickhouse:
-    image: clickhouse/clickhouse-server:26.11.10.7
+    image: clickhouse/clickhouse-server:26.11.21.36
     <<: *hardening
     restart: unless-stopped
     user: "101:101"
