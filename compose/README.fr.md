@@ -84,7 +84,7 @@ Appliqué à tous les services : `no-new-privileges`, `cap_drop: [ALL]`, limite 
 | `loki` | 10001 | oui | aucune | 512 | distroless, disponibilité vérifiée via Grafana |
 | `docker-socket-proxy` | root (option : nobody + groupe docker) | oui | aucune | 32 | seul conteneur avec le socket Docker, voir plus bas |
 | `alloy` | 473 | oui | aucune | 256 | pas de socket Docker ; état dans le volume `alloy-state` |
-| `litellm` | nobody | oui | aucune | 512 | image officielle non root `litellm/litellm-non_root` |
+| `litellm` | 65532 | oui | aucune | 512 | image officielle `litellm/litellm` |
 | `qdrant` | 1000 | oui | aucune | 512 | instantanés conservés dans le volume de stockage |
 | `langfuse-web` | 1001 | oui | aucune | 512 | cache Next.js en tmpfs ; la lecture seule protège aussi les fichiers applicatifs, que l'image laisse modifiables par son utilisateur |
 | `langfuse-worker` | 1001 | oui | aucune | 512 | |
