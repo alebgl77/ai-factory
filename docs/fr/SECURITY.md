@@ -272,7 +272,8 @@ Vérifier : le smoke test contrôle « chat-sensitive served by the local GPU »
 chat-default rerouted to the local GPU », « local GPU down: chat-sensitive fails closed (no
 cloud/VPS fallback) », « sensitive (C3) traces masked in Langfuse » ; tests unitaires
 `test_sensitive_request_rerouted_and_never_logged`,
-`test_responses_and_messages_api_are_rerouted_too` dans
+`test_responses_and_messages_api_are_rerouted_too`,
+`test_responses_and_messages_api_are_masked_too` dans
 [`compose/litellm/tests/test_guardrails.py`](../../compose/litellm/tests/test_guardrails.py).
 
 Risque résiduel : la classe de données est une étiquette posée par l'application appelante. Un

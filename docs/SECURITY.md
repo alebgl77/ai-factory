@@ -255,7 +255,8 @@ Verify: smoke test checks "chat-sensitive served by the local GPU", "C4 request 
 rerouted to the local GPU", "local GPU down: chat-sensitive fails closed (no cloud/VPS fallback)",
 "sensitive (C3) traces masked in Langfuse"; unit tests
 `test_sensitive_request_rerouted_and_never_logged`,
-`test_responses_and_messages_api_are_rerouted_too` in
+`test_responses_and_messages_api_are_rerouted_too`,
+`test_responses_and_messages_api_are_masked_too` in
 [`compose/litellm/tests/test_guardrails.py`](../compose/litellm/tests/test_guardrails.py).
 
 Residual risk: the data class is a label set by the calling application. A C3 document sent with
