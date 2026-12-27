@@ -771,7 +771,8 @@ services:
       - clickhouse-logs:/var/log/clickhouse-server
     networks: [factory]
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8123/ping"]
+      # No wget in the image since 26.12. The client logs in with CLICKHOUSE_USER / _PASSWORD.
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
       interval: 10s
       timeout: 3s
       retries: 10
