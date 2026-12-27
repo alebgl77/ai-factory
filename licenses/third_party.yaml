@@ -77,14 +77,14 @@ images:
     modified: false
     source: https://github.com/qdrant/qdrant
   - service: litellm
-    image: litellm/litellm-non_root
-    tag: v1.110.4
+    image: litellm/litellm
+    tag: v1.114.2
     spdx: MIT
     license: "MIT (enterprise/ excluded, no license key)"
     usage: separate-service
     modified: false
     source: https://github.com/BerriAI/litellm
-    note: "Official non-root variant (runs as nobody). No LITELLM_LICENSE variable: the features of the enterprise/ directory (commercial license) stay inactive. The factory_callbacks.py callback is MIT code from this repository, mounted read-only. LITELLM_IMAGE may select the root image litellm/litellm of the same release."
+    note: "Official image (runs as uid 65532). No LITELLM_LICENSE variable: the features of the enterprise/ directory (commercial license) stay inactive. The factory_callbacks.py callback is MIT code from this repository, mounted read-only."
   - service: docker-socket-proxy
     image: wollomatic/socket-proxy
     tag: 1.14.0
