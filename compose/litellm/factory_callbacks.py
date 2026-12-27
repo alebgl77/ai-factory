@@ -1215,13 +1215,16 @@ class FactoryMetrics(CustomLogger):
         if model == _SENSITIVE_ALIAS or sensitivity in _SENSITIVE:
             # Sensitive prompts and answers are never stored in clear text: masked in Langfuse
             # and redacted for every LiteLLM logging integration; a client header cannot opt out.
-            md["mask_input"] = True
-            md["mask_output"] = True
-            md["turn_off_message_logging"] = True
-            headers = md.get("headers")
-            if isinstance(headers, dict):
-                for name in [h for h in headers if str(h).lower().endswith("disable-message-redaction")]:
-                    headers.pop(name, None)
+            # For the Responses and Messages APIs, LiteLLM logs from litellm_metadata.
+            for channel in ("metadata", "litellm_metadata"):
+                current = data.get(channel)
+                if not isinstance(current, dict):
+                    continue
+                current.update(mask_input=True, mask_output=True, turn_off_message_logging=True)
+                headers = current.get("headers")
+                if isinstance(headers, dict):
+                    for name in [h for h in headers if str(h).lower().endswith("disable-message-redaction")]:
+                        headers.pop(name, None)
         md.setdefault("factory_alias", model)
 
         rules: list[str] = []
