@@ -476,7 +476,7 @@ GPU: DCGM exporter names (`DCGM_FI_DEV_GPU_UTIL`, `DCGM_FI_DEV_GPU_TEMP`, `DCGM_
 | `docker-socket-proxy` | wollomatic/socket-proxy (MIT): GET allowlist of the Docker API for Alloy, only container mounting the Docker socket | 2375 | default |
 | `oauth2-proxy` | quay.io/oauth2-proxy/oauth2-proxy (MIT), OIDC single sign-on behind Caddy forward_auth | 4180 | `sso` |
 | `qdrant` | qdrant/qdrant (Apache-2.0) | 6333 | default |
-| `litellm` | litellm/litellm-non_root on Docker Hub (official non-root variant of the same release as ghcr.io/berriai/litellm-non_root, switch with `LITELLM_IMAGE`; MIT outside `enterprise/`, no licence key) | 4000, 9464 | default |
+| `litellm` | litellm/litellm on Docker Hub (official non-root image, same release as ghcr.io/berriai/litellm, switch with `LITELLM_IMAGE`; MIT outside `enterprise/`, no licence key) | 4000, 9464 | default |
 | `postgres` | postgres:17 (PostgreSQL) | 5432 | default |
 | `langfuse-web`, `langfuse-worker` | langfuse/langfuse:3, langfuse/langfuse-worker:3 (MIT core, no EE key) | 3000, 3030 | default |
 | `clickhouse` | clickhouse/clickhouse-server (Apache-2.0) | 8123, 9000 | default |
