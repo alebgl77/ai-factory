@@ -146,7 +146,7 @@ volumes it created. A real cutover still requires the application and backup che
 ## Rehearse Langfuse 4 migration
 
 1. Use the latest v3 and confirm that every entry in **Background Migrations** is complete. Pause ingestion and quiesce writers, then take a consistent backup of PostgreSQL, ClickHouse, S3 and Valkey. Restore it on isolated volumes in a separate Compose project. Confirm that Langfuse v3 reads historical traces there. Verify the vendor's dependency minima and ClickHouse grants. Schedule PostgreSQL 18 and Valkey changes in separate windows.
-2. From the exact source checkout, use the opt-in overlay to move **langfuse-web** and **langfuse-worker** together to digest-pinned **4.72.0**. It selects **legacy** writes with native OTel propagation and disables the v4 preview read paths and historic backfill. Keep signed installations on their verified release lock. Rehearse using the source checkout and the isolated project's environment file.
+2. From the exact source checkout, use the opt-in overlay to move **langfuse-web** and **langfuse-worker** together to digest-pinned **4.101.0**. It selects **legacy** writes with native OTel propagation and disables the v4 preview read paths and historic backfill. Keep signed installations on their verified release lock. Rehearse using the source checkout and the isolated project's environment file.
 
    ```bash
    : "${LANGFUSE_REHEARSAL_ENV:?set the isolated Compose environment file}"
@@ -159,8 +159,8 @@ volumes it created. A real cutover still requires the application and backup che
    "${lf_v4[@]}" up -d --wait --wait-timeout 600 langfuse-web langfuse-worker
    ```
 
-3. Check historical and new traces on the restored project before planning a later move to **dual**. Verify LiteLLM ingestion, AI Factory's **/api/public/observations** reader, **/api/public/traces**, C3/C4 masking and token metrics. Monitor worker propagation and ClickHouse capacity.
-4. Move producers and readers to API and SDK versions supporting **events_only**. Compare metrics and representative traces. Choose backfill or a transition window based on retention and measured capacity. Qualify **events_only** after these checks. After v4 changes the schemas, use the consistent pre-upgrade backup or a vendor schema rollback rehearsed on a copy before starting v3 again. [Langfuse migration guide](https://langfuse.com/self-hosting/upgrade/upgrade-guides/upgrade-v3-to-v4)
+3. Check historical and new traces on the restored project before planning a later move to **dual**. Verify LiteLLM ingestion, AI Factory's **/api/public/observations** reader, **/api/public/traces**, C3/C4 masking and token metrics. Monitor worker propagation and ClickHouse capacity. Include the ClickHouse table **billable_events** in the retention review: this Langfuse ledger keeps ids, sizes and timestamps, and neither deletions nor data retention clear it.
+4. Move producers and readers to API and SDK versions supporting **events_only**. Compare metrics and representative traces. Choose backfill or a transition window based on retention and measured capacity. Qualify **events_only** after these checks. After v4 changes the schemas, restore the consistent pre-upgrade backup before starting v3 again. Rewinding ClickHouse alone is not enough: from 4.83.0, the PostgreSQL schema no longer supports v3. [Langfuse migration guide](https://langfuse.com/self-hosting/upgrade/upgrade-guides/upgrade-v3-to-v4)
 
 On a disposable Docker host, the CI smoke scenario starts with an empty synthetic v3 project, upgrades the pair and checks that the legacy readers can still see traces. It removes the disposable project's volumes at the end.
 
