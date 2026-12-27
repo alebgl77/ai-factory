@@ -98,7 +98,8 @@ try:
     telemetry = scoped_key("proxy_admin_viewer", ["/model/info", "/spend/logs"], [])
     inference = scoped_key("internal_user", ["/v1/chat/completions"], ["chat-sensitive"])
     require("telemetry model read", request("/model/info", telemetry)[0], {200})
-    require("telemetry spend read", request("/spend/logs", telemetry)[0], {200})
+    # Filtered: at about 13 kB per row, the whole log soon exceeds the 1 MiB read by request().
+    require("telemetry spend read", request("/spend/logs?request_id=" + prefix, telemetry)[0], {200})
     for name, key in (("telemetry", telemetry), ("inference", inference)):
         for path in ("/key/generate", "/config/update"):
             require(name + " administrative denial", request(path, key, {})[0], {401, 403})
@@ -127,7 +128,13 @@ try:
         failures.append("raw attributed spend shape")
     prompt["model"] = "chat-default"
     require("cloud model denial", request("/v1/chat/completions", inference, prompt)[0], {401, 403})
-    require("inference telemetry denial", request("/spend/logs", inference)[0], {401, 403})
+    require("inference telemetry denial", request("/model/info", inference)[0], {401, 403})
+    # Since 1.112, LiteLLM lets every key read its own spend rows, whatever its allowed_routes.
+    own, other = (hashlib.sha256(key.encode()).hexdigest() for key in (inference, telemetry))
+    status, rows = request("/spend/logs", inference)
+    if status != 200 or not isinstance(rows, list) or not rows or any(row.get("api_key") != own for row in rows):
+        failures.append("own spend rows only")
+    require("other key spend denial", request("/spend/logs?api_key=" + other, inference)[0], {401, 403})
 except Exception:
     failures.append("scoped credential exercise")
 finally:
