@@ -603,7 +603,7 @@ services:
     logging: *logging
 
   qdrant:
-    image: qdrant/qdrant:v1.20.3-unprivileged
+    image: qdrant/qdrant:v1.20.4-unprivileged
     <<: *hardening
     restart: unless-stopped
     read_only: true
