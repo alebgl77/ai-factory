@@ -172,7 +172,7 @@ images:
     source: https://github.com/seaweedfs/seaweedfs
   - service: ollama-vps
     image: ollama/ollama
-    tag: 0.40.22
+    tag: 0.40.25
     spdx: MIT
     license: MIT
     usage: separate-service
