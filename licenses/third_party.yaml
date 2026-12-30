@@ -209,7 +209,7 @@ images:
     source: https://github.com/docker-library/python
   - service: "dashboard (vendor stage: fetches Three.js, absent from the final image)"
     image: node
-    tag: 26.14.0-alpine
+    tag: 26.15.1-alpine
     spdx: MIT
     license: "MIT (Node.js); Alpine packages of the image under their own licenses (aggregate)"
     usage: build-time
