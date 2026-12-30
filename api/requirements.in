@@ -7,10 +7,10 @@
 # --require-hashes. After a change here (Dependabot updates both files):
 #   pip-compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url \
 #     --output-file requirements.txt requirements.in
-fastapi==0.168.0            # MIT
+fastapi==0.168.3            # MIT
 uvicorn==0.54.0             # BSD-3-Clause
 pydantic==2.14.2            # MIT
 httpx==0.29.0               # BSD-3-Clause
-PyYAML==6.0.4               # MIT
-prometheus-client==0.26.0   # Apache-2.0 AND BSD-2-Clause
+PyYAML==6.0.5               # MIT
+prometheus-client==0.27.0   # Apache-2.0 AND BSD-2-Clause
 tzdata==2026.6              # Apache-2.0

@@ -12,7 +12,7 @@ license-files = ["ai_factory_workbench/LICENSE"]
 dependencies = ["httpx>=0.28,<1"]
 
 [project.optional-dependencies]
-mcp = ["mcp==2.3.0"]
+mcp = ["mcp==2.4.0"]
 
 [project.scripts]
 ai-factory-mcp = "ai_factory_workbench.mcp_server:main"
