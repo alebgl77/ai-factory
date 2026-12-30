@@ -6,6 +6,6 @@
 #   pip-compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url \
 #     --output-file requirements.txt requirements.in
 pytest==9.2.0               # MIT
-prometheus-client==0.26.0   # Apache-2.0 AND BSD-2-Clause
-pyyaml==6.0.4              # MIT, matches the API and the pinned LiteLLM image
+prometheus-client==0.27.0   # Apache-2.0 AND BSD-2-Clause
+pyyaml==6.0.5              # MIT, matches the API and the pinned LiteLLM image
 httpx==0.29.0              # BSD-3-Clause, matches the API
