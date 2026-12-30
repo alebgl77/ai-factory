@@ -62,7 +62,7 @@ images:
     source: https://github.com/grafana/loki
   - service: alloy
     image: grafana/alloy
-    tag: v1.22.1
+    tag: v1.23.0
     spdx: Apache-2.0
     license: Apache-2.0
     usage: separate-service
